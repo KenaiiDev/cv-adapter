@@ -22,56 +22,47 @@ export class GenerateCommand {
   ) {}
 
   async execute(vacancy: string, language?: Language): Promise<void> {
-    try {
-      if (!this.review.isInteractive()) {
-        this.logger.log('Generated CV cancelled: interactive approval is required.');
-        return;
-      }
-
-      const profile = await this.repository.load();
-      if (!profile) {
-        throw new DomainError(
-          'No profile found. Run "cv init --pdf <path>" first.',
-          'PROFILE_NOT_FOUND',
-          'Run: cv init --pdf ~/path/to/your/cv.pdf'
-        );
-      }
-
-      const lang: Language = language || await this.prompts.requestLanguage();
-      const aiProvider = this.aiProviderFactory();
-      const generateCV = new GenerateCV(aiProvider, this.logger);
-
-      this.logger.log(`\n🎯 Vacancy: ${vacancy.substring(0, 80)}...`);
-      this.logger.log(`🌐 Language: ${lang === 'es' ? 'Spanish' : 'English'}`);
-
-      this.logger.log('\n📝 Generating CV...');
-      const cvData = await generateCV.execute(profile, vacancy, lang);
-
-      this.logger.log('✅ CV generated successfully');
-
-      const approved = await this.review.review(cvData);
-      if (!approved) {
-        this.logger.log('Generated CV cancelled.');
-        return;
-      }
-
-      const filename = await this.prompts.requestFilename();
-
-      this.logger.log('📄 Generating PDF...');
-      const buffer = await this.pdfGenerator.generate(cvData, lang);
-
-      const outputPath = path.resolve(process.cwd(), `${filename}.pdf`);
-      await this.fileWriter.write(outputPath, buffer);
-
-      this.logger.log(`✅ PDF saved to: ${outputPath}`);
-    } catch (error) {
-      if (error instanceof DomainError) {
-        this.logger.error(error.toString());
-      } else {
-        this.logger.error('❌ Unexpected error:', error);
-      }
-      process.exit(1);
+    if (!this.review.isInteractive()) {
+      this.logger.log('Generated CV cancelled: interactive approval is required.');
+      return;
     }
+
+    const profile = await this.repository.load();
+    if (!profile) {
+      throw new DomainError(
+        'No profile found. Run "cv init --pdf <path>" first.',
+        'PROFILE_NOT_FOUND',
+        'Run: cv init --pdf ~/path/to/your/cv.pdf'
+      );
+    }
+
+    const lang: Language = language || await this.prompts.requestLanguage();
+    const aiProvider = this.aiProviderFactory();
+    const generateCV = new GenerateCV(aiProvider, this.logger);
+
+    this.logger.log(`\n🎯 Vacancy: ${vacancy.substring(0, 80)}...`);
+    this.logger.log(`🌐 Language: ${lang === 'es' ? 'Spanish' : 'English'}`);
+
+    this.logger.log('\n📝 Generating CV...');
+    const cvData = await generateCV.execute(profile, vacancy, lang);
+
+    this.logger.log('✅ CV generated successfully');
+
+    const approved = await this.review.review(cvData);
+    if (!approved) {
+      this.logger.log('Generated CV cancelled.');
+      return;
+    }
+
+    const filename = await this.prompts.requestFilename();
+
+    this.logger.log('📄 Generating PDF...');
+    const buffer = await this.pdfGenerator.generate(cvData, lang);
+
+    const outputPath = path.resolve(process.cwd(), `${filename}.pdf`);
+    await this.fileWriter.write(outputPath, buffer);
+
+    this.logger.log(`✅ PDF saved to: ${outputPath}`);
   }
 
 }

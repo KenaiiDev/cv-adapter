@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mock, type MockProxy } from 'vitest-mock-extended';
 import { GenerateCommand } from '../../../src/application/commands/GenerateCommand.ts';
 import type { IAIProvider } from '../../../src/interfaces/IAIProvider.ts';
@@ -97,5 +97,15 @@ describe('GenerateCommand', () => {
     expect(prompts.requestFilename).not.toHaveBeenCalled();
     expect(pdfGenerator.generate).not.toHaveBeenCalled();
     expect(fileWriter.write).not.toHaveBeenCalled();
+  });
+
+  it('propagates a missing profile without exiting the process or reporting it', async () => {
+    repository.load.mockResolvedValue(null);
+    const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
+
+    await expect(command.execute('Data engineer')).rejects.toMatchObject({ code: 'PROFILE_NOT_FOUND' });
+
+    expect(exit).not.toHaveBeenCalled();
+    expect(logger.error).not.toHaveBeenCalled();
   });
 });

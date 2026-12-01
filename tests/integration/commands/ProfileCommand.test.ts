@@ -125,7 +125,7 @@ describe('ProfileCommand', () => {
     await expect(command.execute()).rejects.toMatchObject({ code: 'UPDATE_CONFIRMATION_REQUIRED' });
 
     expect(repository.replace).not.toHaveBeenCalled();
-    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('UPDATE_CONFIRMATION_REQUIRED'));
+    expect(logger.error).not.toHaveBeenCalled();
   });
 
   it('shows an existing profile', async () => {
@@ -134,5 +134,16 @@ describe('ProfileCommand', () => {
     await show.execute();
 
     expect(logger.log).toHaveBeenCalledWith(JSON.stringify(profile, null, 2));
+  });
+
+  it('propagates a missing profile without exiting the process or reporting it', async () => {
+    repository.load.mockResolvedValue(null);
+    const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
+    const show = new ShowProfileCommand(repository, logger);
+
+    await expect(show.execute()).rejects.toMatchObject({ code: 'PROFILE_NOT_FOUND' });
+
+    expect(exit).not.toHaveBeenCalled();
+    expect(logger.error).not.toHaveBeenCalled();
   });
 });

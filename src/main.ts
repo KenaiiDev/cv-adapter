@@ -21,6 +21,7 @@ import { ReadlineGeneratePrompts } from './infrastructure/prompts/ReadlineGenera
 import { JSONProfileRepository } from './infrastructure/repositories/JSONProfileRepository.js';
 import type { IAIProvider } from './interfaces/IAIProvider.js';
 import { defaultLogger } from './interfaces/Logger.js';
+import { reportCommandError } from './application/services/ReportCommandError.js';
 
 const logger = defaultLogger;
 
@@ -175,6 +176,7 @@ program
 
 try {
   await program.parseAsync();
-} catch {
+} catch (error) {
+  reportCommandError(error, logger);
   process.exitCode = 1;
 }

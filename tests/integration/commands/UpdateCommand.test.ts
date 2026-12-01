@@ -87,13 +87,10 @@ describe('UpdateCommand', () => {
     mockRepo.exists.mockResolvedValue(true);
     mockParseProfile.fromPDF.mockResolvedValue(mockProfile);
     mockConfirmation.confirm.mockRejectedValue(new Error('Prompt cancelled'));
-    const exitMock = vi.fn();
-    vi.stubGlobal('process', { ...process, exit: exitMock });
 
-    await command.execute('/path/to/updated.pdf');
+    await expect(command.execute('/path/to/updated.pdf')).rejects.toThrow('Prompt cancelled');
 
     expect(mockRepo.replace).not.toHaveBeenCalled();
-    expect(exitMock).toHaveBeenCalledWith(1);
   });
 
   it('shows every changed field path in deterministic order before confirmation', async () => {
@@ -148,14 +145,11 @@ describe('UpdateCommand', () => {
     mockRepo.exists.mockResolvedValue(true);
     mockParseProfile.fromPDF.mockResolvedValue(mockProfile);
     mockConfirmation.isInteractive.mockReturnValue(false);
-    const exitMock = vi.fn();
-    vi.stubGlobal('process', { ...process, exit: exitMock });
 
-    await command.execute('/path/to/updated.pdf');
+    await expect(command.execute('/path/to/updated.pdf')).rejects.toMatchObject({
+      code: 'UPDATE_CONFIRMATION_REQUIRED',
+    });
 
-    expect(mockLogger.error).toHaveBeenCalledWith(
-      expect.stringContaining('UPDATE_CONFIRMATION_REQUIRED'),
-    );
     expect(mockRepo.replace).not.toHaveBeenCalled();
   });
 
@@ -190,34 +184,21 @@ describe('UpdateCommand', () => {
     expect(mockParseProfile.fromPDF).toHaveBeenCalledWith('/path/to/updated.pdf', 'en');
   });
 
-  it('should exit with error on DomainError', async () => {
-    const DomainError = (await import('../../../src/domain/errors/DomainError.ts')).DomainError;
+  it.each([
+    ['a DomainError', async () => {
+      const { DomainError } = await import('../../../src/domain/errors/DomainError.ts');
+      return new DomainError('Parse failed', 'PARSE_ERROR');
+    }],
+    ['an unexpected error', async () => new Error('Unexpected error')],
+  ])('propagates %s without exiting the process or reporting it', async (_case, createError) => {
+    const error = await createError();
     mockRepo.exists.mockResolvedValue(true);
-    mockParseProfile.fromPDF.mockRejectedValue(new DomainError('Parse failed', 'PARSE_ERROR'));
-    mockLogger.error.mockImplementation(() => {});
-    mockLogger.log.mockImplementation(() => {});
+    mockParseProfile.fromPDF.mockRejectedValue(error);
+    const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
 
-    const exitMock = vi.fn();
-    vi.stubGlobal('process', { ...process, exit: exitMock });
+    await expect(command.execute('/path/to/cv.pdf')).rejects.toBe(error);
 
-    await command.execute('/path/to/cv.pdf');
-
-    expect(mockLogger.error).toHaveBeenCalled();
-    expect(exitMock).toHaveBeenCalledWith(1);
-  });
-
-  it('should handle non-DomainError exceptions', async () => {
-    mockRepo.exists.mockResolvedValue(true);
-    mockParseProfile.fromPDF.mockRejectedValue(new Error('Unexpected error'));
-    mockLogger.error.mockImplementation(() => {});
-    mockLogger.log.mockImplementation(() => {});
-
-    const exitMock = vi.fn();
-    vi.stubGlobal('process', { ...process, exit: exitMock });
-
-    await command.execute('/path/to/cv.pdf');
-
-    expect(mockLogger.error).toHaveBeenCalledWith('❌ Unexpected error:', expect.any(Error));
-    expect(exitMock).toHaveBeenCalledWith(1);
+    expect(exit).not.toHaveBeenCalled();
+    expect(mockLogger.error).not.toHaveBeenCalled();
   });
 });
