@@ -106,10 +106,17 @@ The command:
 1. Loads your profile from `~/.cv-adapter/profile.json`
 2. Prompts for the language (es/en) if `--lang` was not specified
 3. Calls AI to generate a tailored CV and select the most relevant profile skills
-4. Prompts for the output file name
-5. Generates the PDF directly and saves it in the current directory
+4. Shows a preview and asks for approval (defaults to No)
+5. Prompts for the output file name
+6. Generates the PDF directly and saves it in the current directory
 
 Example output: `cv-senior-python.pdf` in your working directory.
+
+Without a TTY (scripts, CI), generation is refused unless `--yes` approves it explicitly. `--lang` is then required, and the PDF is saved as `CV-generated.pdf`:
+
+```bash
+pnpm dev -- generate "Senior Python Developer" --lang en --yes
+```
 
 ### Other commands
 
@@ -152,6 +159,7 @@ Set `EDITOR` to an editor executable, for example `export EDITOR=vim`. Editor ar
 | `pnpm dev -- update --pdf <path>` | Update the profile from a new PDF |
 | `pnpm dev -- generate "<vacancy>"` | Generate a CV tailored to a job opening |
 | `pnpm dev -- generate "<vacancy>" --lang <es\|en>` | Generate a CV in a specific language |
+| `pnpm dev -- generate "<vacancy>" --lang <es\|en> --yes` | Generate without interactive approval |
 | `pnpm dev -- profile` / `--show` | Show the current profile |
 | `pnpm dev -- profile --edit` | Edit the staged profile in `$EDITOR` |
 | `pnpm dev -- interactive` (alias `i`) | Interactive mode (menu) |

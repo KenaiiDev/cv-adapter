@@ -1,6 +1,6 @@
 import * as readline from 'readline';
 import type { Language } from '../../interfaces/IAIProvider.js';
-import type { GeneratePrompts } from '../../interfaces/GeneratePrompts.js';
+import { DEFAULT_CV_FILENAME, type GeneratePrompts } from '../../interfaces/GeneratePrompts.js';
 
 export class ReadlineGeneratePrompts implements GeneratePrompts {
   async requestLanguage(): Promise<Language> {
@@ -11,7 +11,7 @@ export class ReadlineGeneratePrompts implements GeneratePrompts {
   async requestFilename(): Promise<string> {
     const answer = await this.ask('\n📁 Enter filename for PDF (without extension): ');
     const filename = answer.trim().replace(/\.pdf$/i, '');
-    return filename || 'CV-generated';
+    return filename || DEFAULT_CV_FILENAME;
   }
 
   private ask(question: string): Promise<string> {

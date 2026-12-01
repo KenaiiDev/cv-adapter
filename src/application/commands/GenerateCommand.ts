@@ -7,8 +7,13 @@ import { GenerateTailoredCV } from '../services/GenerateTailoredCV.js';
 import { DomainError } from '../../domain/errors/DomainError.js';
 import type { IPDFGenerator } from '../../interfaces/IPDFGenerator.js';
 import type { GeneratedCVReview } from '../../interfaces/GeneratedCVReview.js';
-import type { GeneratePrompts } from '../../interfaces/GeneratePrompts.js';
+import { DEFAULT_CV_FILENAME, type GeneratePrompts } from '../../interfaces/GeneratePrompts.js';
+import { AutoApproveCVReview } from '../services/AutoApproveCVReview.js';
 import type { FileWriter } from '../../interfaces/FileWriter.js';
+
+export interface GenerateOptions {
+  yes?: boolean;
+}
 
 export class GenerateCommand {
   constructor(
@@ -21,10 +26,21 @@ export class GenerateCommand {
     private readonly logger: Logger = defaultLogger,
   ) {}
 
-  async execute(vacancy: string, language?: Language): Promise<void> {
-    if (!this.review.isInteractive()) {
-      this.logger.log('Generated CV cancelled: interactive approval is required.');
-      return;
+  async execute(vacancy: string, language?: Language, options: GenerateOptions = {}): Promise<void> {
+    const interactive = this.review.isInteractive();
+    if (!interactive && !options.yes) {
+      throw new DomainError(
+        'Generated CV requires approval in a non-interactive session',
+        'GENERATE_APPROVAL_REQUIRED',
+        'Run the command again with --yes and --lang <es|en> to approve the generated CV',
+      );
+    }
+    if (!interactive && !language) {
+      throw new DomainError(
+        'Output language is required in a non-interactive session',
+        'GENERATE_LANGUAGE_REQUIRED',
+        'Pass --lang <es|en> when running without a TTY',
+      );
     }
 
     const profile = await this.repository.load();
@@ -47,7 +63,7 @@ export class GenerateCommand {
       profile,
       vacancy,
       language: lang,
-      approval: this.review,
+      approval: options.yes ? new AutoApproveCVReview() : this.review,
     });
 
     if (result.status === 'cancelled') {
@@ -55,7 +71,7 @@ export class GenerateCommand {
       return;
     }
 
-    const filename = await this.prompts.requestFilename();
+    const filename = interactive ? await this.prompts.requestFilename() : DEFAULT_CV_FILENAME;
     const outputPath = path.resolve(process.cwd(), `${filename}.pdf`);
     await this.fileWriter.write(outputPath, result.pdf);
 

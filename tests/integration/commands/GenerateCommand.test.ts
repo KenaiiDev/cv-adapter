@@ -86,12 +86,14 @@ describe('GenerateCommand', () => {
     expect(fileWriter.write).not.toHaveBeenCalled();
   });
 
-  it('cancels without requesting approval or creating a PDF outside a TTY session', async () => {
+  it('refuses to generate outside a TTY session without explicit approval', async () => {
     review.isInteractive.mockReturnValue(false);
 
-    await command.execute('Software engineer vacancy', 'en');
+    await expect(command.execute('Software engineer vacancy', 'en')).rejects.toMatchObject({
+      code: 'GENERATE_APPROVAL_REQUIRED',
+      suggestion: 'Run the command again with --yes and --lang <es|en> to approve the generated CV',
+    });
 
-    expect(logger.log).toHaveBeenCalledWith('Generated CV cancelled: interactive approval is required.');
     expect(aiProvider.generateCV).not.toHaveBeenCalled();
     expect(review.review).not.toHaveBeenCalled();
     expect(prompts.requestFilename).not.toHaveBeenCalled();
@@ -122,5 +124,44 @@ describe('GenerateCommand', () => {
       '📄 Generating PDF...',
       expect.stringMatching(/^✅ PDF saved to: .*ada-cv\.pdf$/),
     ]);
+  });
+
+  it('approves automatically with --yes outside a TTY and saves under the default filename', async () => {
+    review.isInteractive.mockReturnValue(false);
+
+    await command.execute('Software engineer vacancy', 'en', { yes: true });
+
+    expect(review.review).not.toHaveBeenCalled();
+    expect(prompts.requestLanguage).not.toHaveBeenCalled();
+    expect(prompts.requestFilename).not.toHaveBeenCalled();
+    expect(pdfGenerator.generate).toHaveBeenCalledWith(cvData, 'en');
+    expect(fileWriter.write).toHaveBeenCalledWith(
+      expect.stringMatching(/CV-generated\.pdf$/),
+      Buffer.from('pdf'),
+    );
+  });
+
+  it('requires --lang when approving with --yes outside a TTY', async () => {
+    review.isInteractive.mockReturnValue(false);
+
+    await expect(command.execute('Software engineer vacancy', undefined, { yes: true })).rejects.toMatchObject({
+      code: 'GENERATE_LANGUAGE_REQUIRED',
+      suggestion: 'Pass --lang <es|en> when running without a TTY',
+    });
+
+    expect(prompts.requestLanguage).not.toHaveBeenCalled();
+    expect(aiProvider.generateCV).not.toHaveBeenCalled();
+    expect(fileWriter.write).not.toHaveBeenCalled();
+  });
+
+  it('skips only the review with --yes in a TTY session', async () => {
+    prompts.requestLanguage.mockResolvedValue('es');
+
+    await command.execute('Software engineer vacancy', undefined, { yes: true });
+
+    expect(review.review).not.toHaveBeenCalled();
+    expect(prompts.requestLanguage).toHaveBeenCalledOnce();
+    expect(prompts.requestFilename).toHaveBeenCalledOnce();
+    expect(fileWriter.write).toHaveBeenCalledWith(expect.stringMatching(/ada-cv\.pdf$/), Buffer.from('pdf'));
   });
 });
