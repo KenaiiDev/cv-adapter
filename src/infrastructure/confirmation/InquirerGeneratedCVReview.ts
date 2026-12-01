@@ -2,8 +2,12 @@ import inquirer from 'inquirer';
 import { formatCVPreview } from '../../application/services/FormatCVPreview.js';
 import type { CVData } from '../../domain/entities/CVData.js';
 import type { GeneratedCVReview } from '../../interfaces/GeneratedCVReview.js';
+import type { Logger } from '../../interfaces/Logger.js';
+import { defaultLogger } from '../../interfaces/Logger.js';
 
 export class InquirerGeneratedCVReview implements GeneratedCVReview {
+  constructor(private readonly logger: Logger = defaultLogger) {}
+
   isInteractive(): boolean {
     return process.stdin.isTTY === true;
   }
@@ -13,7 +17,7 @@ export class InquirerGeneratedCVReview implements GeneratedCVReview {
       return false;
     }
 
-    console.log(`\n${formatCVPreview(cvData)}\n`);
+    this.logger.log(`\n${formatCVPreview(cvData)}\n`);
     const answer = await inquirer.prompt<{ approved: boolean }>([
       {
         type: 'confirm',
