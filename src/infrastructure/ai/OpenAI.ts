@@ -13,7 +13,7 @@ export class OpenAIProvider extends BaseAIProvider {
   }
 
   getModel(): string {
-    return process.env.OPENAI_MODEL || 'gpt-4o-mini';
+    return process.env.OPENAI_MODEL || 'gpt-6-luna';
   }
 
   getEndpoint(): string {
@@ -46,8 +46,7 @@ export class OpenAIProvider extends BaseAIProvider {
       body: JSON.stringify({
         model: this.getModel(),
         messages: [{ role: 'user', content: prompt }],
-        temperature: 0.7,
-        max_tokens: 4096,
+        max_completion_tokens: 16000,
       }),
     });
 

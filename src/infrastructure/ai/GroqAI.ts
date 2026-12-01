@@ -16,7 +16,7 @@ export class GroqAI extends BaseAIProvider {
   }
 
   getModel(): string {
-    return 'llama-3.1-70b-versatile';
+    return process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
   }
 
   getEndpoint(): string {

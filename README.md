@@ -42,8 +42,9 @@ ACTIVE_PROVIDER=groq
 AI_API_KEY=your_key_here
 ```
 
-> **Optional variables per provider** (defaults in `src/infrastructure/ai/`):
-> `GROQ_MODEL`, `GEMINI_MODEL`, `OPENAI_MODEL`, `ANTHROPIC_MODEL`, `OLLAMA_MODEL`.
+> **Optional model override per provider** (default in parentheses):
+> `GROQ_MODEL` (`openai/gpt-oss-120b`), `GEMINI_MODEL` (`gemini-3.8-flash`), `OPENAI_MODEL` (`gpt-6-luna`),
+> `ANTHROPIC_MODEL` (`claude-haiku-5-5`), `OLLAMA_MODEL` (`llama3.2`).
 
 ## Usage
 
