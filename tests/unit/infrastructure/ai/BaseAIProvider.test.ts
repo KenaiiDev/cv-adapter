@@ -165,6 +165,27 @@ describe('BaseAIProvider', () => {
       expect(provider.callAPICalls).toHaveLength(2);
       expect(provider.buildPromptCalls[1].previousError).toContain('profile_index');
     });
+
+    it('should retry with feedback when an experience reference is duplicated', async () => {
+      const provider = new TestProvider(['raw1', 'raw2'], [
+        {
+          summary: 'Tailored summary from AI',
+          experience: [
+            { profile_index: 0, description: 'First tailored version' },
+            { profile_index: 0, description: 'Second tailored version' },
+          ],
+        },
+        createAIResponse(),
+      ]);
+
+      const result = await provider.generateCV(profile, 'vacancy', 'es');
+
+      expect(result.experience[0].description).toBe('Tailored first experience description');
+      expect(provider.callAPICalls).toHaveLength(2);
+      expect(provider.buildPromptCalls[1].previousError).toBe(
+        '- path experience: profile_index 0 is referenced more than once'
+      );
+    });
   });
 
   describe('retry behavior', () => {

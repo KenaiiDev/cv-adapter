@@ -73,9 +73,19 @@ export abstract class BaseAIProvider implements IAIProvider {
       experience => experience.profile_index >= profile.experience.length
     );
 
-    if (!invalidReference) return undefined;
+    if (invalidReference) {
+      return `- path experience: profile_index ${invalidReference.profile_index} does not reference a profile experience`;
+    }
 
-    return `- path experience: profile_index ${invalidReference.profile_index} does not reference a profile experience`;
+    const seen = new Set<number>();
+    for (const { profile_index } of cvData.experience) {
+      if (seen.has(profile_index)) {
+        return `- path experience: profile_index ${profile_index} is referenced more than once`;
+      }
+      seen.add(profile_index);
+    }
+
+    return undefined;
   }
 
   protected abstract callAPI(prompt: string): Promise<string>;
