@@ -6,6 +6,7 @@ describe('CVDataSchema', () => {
     const result = CVDataSchema.safeParse({
       summary: 'Tailored summary',
       experience: [{ profile_index: 0, description: 'Tailored description' }],
+      skills: [{ category_index: 0, item_indexes: [1, 0] }],
     });
 
     expect(result.success).toBe(true);
@@ -17,6 +18,7 @@ describe('CVDataSchema', () => {
       contact: { email: 'invented@example.com' },
       summary: 'Tailored summary',
       experience: [{ profile_index: 0, description: 'Tailored description', title: 'Invented Title' }],
+      skills: [{ category_index: 0, item_indexes: [0], category: 'Invented Category' }],
       education: [],
     });
 
@@ -25,6 +27,7 @@ describe('CVDataSchema', () => {
       data: {
         summary: 'Tailored summary',
         experience: [{ profile_index: 0, description: 'Tailored description' }],
+        skills: [{ category_index: 0, item_indexes: [0] }],
       },
     });
   });
@@ -54,6 +57,41 @@ describe('CVDataSchema', () => {
     const result = CVDataSchema.safeParse({
       summary: 'Tailored summary',
       experience: [{ profile_index: 0.5, description: 'Tailored description' }],
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it('should reject a response missing the skill selection', () => {
+    const result = CVDataSchema.safeParse({
+      summary: 'Tailored summary',
+      experience: [],
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it('should reject skills returned as free-text names instead of profile references', () => {
+    const result = CVDataSchema.safeParse({
+      summary: 'Tailored summary',
+      experience: [],
+      skills: [{ category: 'Invented', items: ['Fabricated Skill'] }],
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it.each([
+    { category_index: -1, item_indexes: [0] },
+    { category_index: 0.5, item_indexes: [0] },
+    { category_index: 0, item_indexes: [-1] },
+    { category_index: 0, item_indexes: [1.5] },
+    { category_index: 0, item_indexes: [] },
+  ])('should reject an invalid skill reference %o', skill => {
+    const result = CVDataSchema.safeParse({
+      summary: 'Tailored summary',
+      experience: [],
+      skills: [skill],
     });
 
     expect(result.success).toBe(false);

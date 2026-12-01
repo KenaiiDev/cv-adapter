@@ -29,7 +29,9 @@ export abstract class BaseAIProvider implements IAIProvider {
 
       const result = CVDataSchema.safeParse(raw);
       if (result.success) {
-        const referenceError = this.validateExperienceReferences(result.data, profile);
+        const referenceError =
+          this.validateExperienceReferences(result.data, profile) ??
+          this.validateSkillReferences(result.data, profile);
         if (!referenceError) {
           return this.complete(result.data, profile);
         }
@@ -62,7 +64,13 @@ export abstract class BaseAIProvider implements IAIProvider {
         description: descriptions.get(index) ?? experience.description,
       })),
       education: profile.education,
-      skills: profile.skills,
+      skills: cvData.skills.map(({ category_index, item_indexes }) => {
+        const category = profile.skills[category_index];
+        return {
+          category: category.category,
+          items: item_indexes.map(itemIndex => category.items[itemIndex]),
+        };
+      }),
       languages: profile.languages,
       generated_at: new Date().toISOString(),
     };
@@ -83,6 +91,37 @@ export abstract class BaseAIProvider implements IAIProvider {
         return `- path experience: profile_index ${profile_index} is referenced more than once`;
       }
       seen.add(profile_index);
+    }
+
+    return undefined;
+  }
+
+  private validateSkillReferences(cvData: AIResponse, profile: Profile): string | undefined {
+    if (cvData.skills.length === 0 && profile.skills.some(category => category.items.length > 0)) {
+      return '- path skills: select at least one profile skill';
+    }
+
+    const seenCategories = new Set<number>();
+    for (const { category_index, item_indexes } of cvData.skills) {
+      const category = profile.skills[category_index];
+      if (!category) {
+        return `- path skills: category_index ${category_index} does not reference a profile skill category`;
+      }
+      if (seenCategories.has(category_index)) {
+        return `- path skills: category_index ${category_index} is referenced more than once`;
+      }
+      seenCategories.add(category_index);
+
+      const seenItems = new Set<number>();
+      for (const itemIndex of item_indexes) {
+        if (itemIndex >= category.items.length) {
+          return `- path skills: item_indexes ${itemIndex} does not reference a skill in category_index ${category_index}`;
+        }
+        if (seenItems.has(itemIndex)) {
+          return `- path skills: item_indexes ${itemIndex} is referenced more than once in category_index ${category_index}`;
+        }
+        seenItems.add(itemIndex);
+      }
     }
 
     return undefined;

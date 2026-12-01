@@ -23,6 +23,7 @@ const providers: Array<{
 const validAIResponse = JSON.stringify({
   summary: 'Tailored summary',
   experience: [{ profile_index: 0, description: 'Tailored description' }],
+  skills: [{ category_index: 0, item_indexes: [0] }],
 });
 
 function stubFetch(body: unknown) {

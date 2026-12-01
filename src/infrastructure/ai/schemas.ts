@@ -10,14 +10,26 @@ export interface AIResponse {
     profile_index: number;
     description: string;
   }>;
+  skills: Array<{
+    category_index: number;
+    item_indexes: number[];
+  }>;
 }
+
+const ProfileIndexSchema = z.number().int().nonnegative();
 
 export const CVDataSchema = z.object({
   summary: NonBlankTextSchema,
   experience: z.array(
     z.object({
-      profile_index: z.number().int().nonnegative(),
+      profile_index: ProfileIndexSchema,
       description: NonBlankTextSchema,
+    })
+  ),
+  skills: z.array(
+    z.object({
+      category_index: ProfileIndexSchema,
+      item_indexes: z.array(ProfileIndexSchema).nonempty(),
     })
   ),
 }) satisfies z.ZodType<AIResponse>;
