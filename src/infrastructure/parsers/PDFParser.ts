@@ -3,11 +3,7 @@ import type { Profile, Experience, Education, SkillCategory } from '../../domain
 import type { IParser } from '../../interfaces/IParser.js';
 import { DomainError } from '../../domain/errors/DomainError.js';
 
-type Locale = 'es' | 'en';
-
 export class PDFParser implements IParser {
-  private locale: Locale = 'es';
-
   async parse(filePath: string): Promise<string> {
     try {
       const pdfParse = (await import('pdf-parse')).default;
@@ -24,13 +20,6 @@ export class PDFParser implements IParser {
   }
 
   toProfile(text: string, name: string): Profile {
-    const isEnglish = text.toLowerCase().includes('professional profile') ||
-                      text.toLowerCase().includes('experience') ||
-                      text.toLowerCase().includes('education') ||
-                      text.toLowerCase().includes('skills');
-
-    this.locale = isEnglish ? 'en' : 'es';
-
     const profile: Profile = {
       name: name,
       contact: { email: '', phone: '', location: '' },
