@@ -8,12 +8,8 @@ import { initCommand } from './application/commands/InitCommand.js';
 import { updateCommand } from './application/commands/UpdateCommand.js';
 import { GenerateCommand } from './application/commands/GenerateCommand.js';
 import { showProfileCommand, editProfileCommand } from './application/commands/ProfileCommand.js';
-import { DomainError } from './domain/errors/DomainError.js';
-import { GroqAI } from './infrastructure/ai/GroqAI.js';
-import { GeminiAI } from './infrastructure/ai/GeminiAI.js';
-import { OpenAIProvider } from './infrastructure/ai/OpenAI.js';
-import { AnthropicAI } from './infrastructure/ai/AnthropicAI.js';
-import { OllamaAI } from './infrastructure/ai/OllamaAI.js';
+import { createAIProvider } from './infrastructure/ai/createAIProvider.js';
+import { loadConfig } from './infrastructure/config/AppConfig.js';
 import { InquirerGeneratedCVReview } from './infrastructure/confirmation/InquirerGeneratedCVReview.js';
 import { NodeFileWriter } from './infrastructure/files/NodeFileWriter.js';
 import { PDFGenerator } from './infrastructure/pdf/PDFGenerator.js';
@@ -27,34 +23,12 @@ const logger = defaultLogger;
 
 dotenv.config();
 
-function createAIProviderFactory(): () => IAIProvider {
-  return () => {
-    const provider = process.env.ACTIVE_PROVIDER || 'groq';
-
-    switch (provider) {
-      case 'groq':
-        return new GroqAI();
-      case 'gemini':
-        return new GeminiAI();
-      case 'openai':
-        return new OpenAIProvider();
-      case 'anthropic':
-        return new AnthropicAI();
-      case 'ollama':
-        return new OllamaAI();
-      default:
-        throw new DomainError(
-          `Unknown provider: ${provider}`,
-          'AI_ERROR',
-          'Set ACTIVE_PROVIDER to: groq, gemini, openai, anthropic, or ollama',
-        );
-    }
-  };
-}
+const config = loadConfig(process.env);
+const createConfiguredAIProvider = (): IAIProvider => createAIProvider(config);
 
 const generateCommand = new GenerateCommand(
   new JSONProfileRepository(),
-  createAIProviderFactory(),
+  createConfiguredAIProvider,
   new InquirerGeneratedCVReview(),
   new ReadlineGeneratePrompts(),
   new PDFGenerator(),
