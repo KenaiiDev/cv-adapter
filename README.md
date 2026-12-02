@@ -126,7 +126,7 @@ Use `--format md` to export the approved CV as Markdown (`<name>.md`) instead of
 pnpm dev -- generate --file vacancy.txt --lang en --format md
 ```
 
-Without a TTY (scripts, CI), generation is refused unless `--yes` approves it explicitly. `--lang` is then required, and the PDF is saved as `CV-generated.pdf`:
+Without a TTY (scripts, CI), generation is refused unless `--yes` approves it explicitly. `--lang` is then required, and the file is saved as `CV-generated.pdf` (or `CV-generated.md` with `--format md`):
 
 ```bash
 pnpm dev -- generate "Senior Python Developer" --lang en --yes
@@ -193,43 +193,63 @@ The project follows **hexagonal architecture** (domain / application / infrastru
 ```
 cv-adapter/
 ├── src/
-│   ├── domain/                       # Core entities and errors
-│   │   ├── entities/                 # Profile, CVData
-│   │   ├── errors/                   # DomainError, etc.
-│   │   └── index.ts                  # Barrel export
-│   ├── application/                  # Use cases (orchestration)
-│   │   ├── commands/                 # CLI commands
-│   │   │   ├── InitCommand.ts        # init
-│   │   │   ├── UpdateCommand.ts      # update
-│   │   │   ├── GenerateCommand.ts    # generate
-│   │   │   ├── ProfileCommand.ts     # profile (show / edit)
-│   │   │   └── index.ts              # Barrel export
-│   │   └── services/                 # Application services
-│   │       ├── ParseProfile.ts       # PDF → Profile
-│   │       ├── GenerateCV.ts         # Profile + vacancy → CVData
-│   │       └── index.ts              # Barrel export
-│   ├── interfaces/                   # Contracts (ports)
-│   │   ├── IAIProvider.ts            # Provider contract
-│   │   ├── IParser.ts                # Parser contract
-│   │   ├── IPDFGenerator.ts          # PDF generator contract
-│   │   ├── IProfileRepository.ts     # Persistence contract
-│   │   └── Logger.ts                 # Logging interface
-│   ├── infrastructure/               # Adapters
-│   │   ├── ai/                       # Providers + base
-│   │   │   ├── base.ts               # BaseAIProvider
+│   ├── domain/                           # Core entities and errors
+│   │   ├── entities/                     # Profile, CVData
+│   │   ├── errors/                       # DomainError and error codes
+│   │   └── index.ts                      # Barrel export
+│   ├── application/                      # Use cases (orchestration)
+│   │   ├── commands/                     # CLI commands
+│   │   │   ├── InitCommand.ts            # init
+│   │   │   ├── UpdateCommand.ts          # update
+│   │   │   ├── GenerateCommand.ts        # generate
+│   │   │   ├── ProfileCommand.ts         # profile (show / edit)
+│   │   │   └── index.ts                  # Barrel export
+│   │   └── services/                     # Application services
+│   │       ├── ParseProfile.ts           # PDF → Profile
+│   │       ├── GenerateCV.ts             # Profile + vacancy → CVData
+│   │       ├── GenerateTailoredCV.ts     # Headless generate → approve → render
+│   │       ├── AutoApproveCVReview.ts    # Approval used by --yes
+│   │       ├── FormatCVPreview.ts        # Text preview shown before approval
+│   │       ├── ProfileDiff.ts            # Profile changes shown before update
+│   │       ├── ResolveVacancy.ts         # Vacancy from argument or --file
+│   │       ├── SanitizeFilename.ts       # Safe output filenames
+│   │       ├── ReportCommandError.ts     # Error reporting at the entry point
+│   │       └── index.ts                  # Barrel export
+│   ├── interfaces/                       # Contracts (ports)
+│   │   ├── IAIProvider.ts                # Provider contract
+│   │   ├── IParser.ts                    # Parser contract
+│   │   ├── CVDocumentGenerator.ts        # Document generator contract + output formats
+│   │   ├── IPDFGenerator.ts              # PDF generator contract
+│   │   ├── IProfileRepository.ts         # Persistence contract
+│   │   ├── GeneratedCVReview.ts          # Approval of the generated CV
+│   │   ├── UpdateConfirmation.ts         # Confirmation of profile updates
+│   │   ├── GeneratePrompts.ts            # Language and filename prompts
+│   │   ├── FileReader.ts / FileWriter.ts # File access
+│   │   └── Logger.ts                     # Logging interface
+│   ├── infrastructure/                   # Adapters
+│   │   ├── ai/                           # Providers + base
+│   │   │   ├── base.ts                   # BaseAIProvider (validation, retries, timeout)
 │   │   │   ├── OpenAICompatibleProvider.ts # Shared Chat Completions client (Groq, OpenAI)
 │   │   │   ├── GroqAI.ts
 │   │   │   ├── GeminiAI.ts
 │   │   │   ├── OpenAI.ts
 │   │   │   ├── AnthropicAI.ts
 │   │   │   ├── OllamaAI.ts
-│   │   │   ├── PromptBuilder.ts      # Prompt construction
-│   │   │   └── schemas.ts            # Zod validation schemas
-│   │   ├── parsers/                  # PDFParser
-│   │   ├── pdf/                      # PDFGenerator, CVDataToPdfmakeConverter
-│   │   └── repositories/             # JSONProfileRepository
-│   ├── types/                        # TypeScript declarations (ambient)
-│   └── main.ts                       # Entry point
+│   │   │   ├── createAIProvider.ts       # Provider factory
+│   │   │   ├── PromptBuilder.ts          # Prompt construction
+│   │   │   └── schemas.ts                # Zod and JSON schemas of the AI response
+│   │   ├── config/                       # AppConfig (loads .env values)
+│   │   ├── confirmation/                 # Inquirer approval and update confirmation
+│   │   ├── prompts/                      # Readline language and filename prompts
+│   │   ├── process/                      # EditorProcess ($EDITOR)
+│   │   ├── files/                        # NodeFileReader, NodeFileWriter
+│   │   ├── parsers/                      # PDFParser
+│   │   ├── pdf/                          # PDFGenerator, CVDataToPdfmakeConverter
+│   │   ├── markdown/                     # CVMarkdownGenerator (--format md)
+│   │   ├── repositories/                 # JSONProfileRepository
+│   │   └── CVSectionLabels.ts            # Section titles shared by PDF and Markdown
+│   ├── types/                            # TypeScript declarations (ambient)
+│   └── main.ts                           # Entry point (loads config, wires adapters)
 ├── test-data/                        # Mock data for tests
 ├── tests/                            # Tests (unit + integration)
 │   ├── unit/
