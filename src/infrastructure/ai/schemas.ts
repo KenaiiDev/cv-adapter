@@ -34,6 +34,46 @@ export const CVDataSchema = z.object({
   ),
 }) satisfies z.ZodType<AIResponse>;
 
+const integer = { type: 'integer' } as const;
+
+/**
+ * JSON Schema sent to providers that support structured output. It mirrors
+ * CVDataSchema without value constraints (non-blank text, non-negative indexes,
+ * non-empty arrays), which strict modes reject; CVDataSchema still validates them.
+ */
+export const AI_RESPONSE_JSON_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['summary', 'experience', 'skills'],
+  properties: {
+    summary: { type: 'string' },
+    experience: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['profile_index', 'description'],
+        properties: {
+          profile_index: integer,
+          description: { type: 'string' },
+        },
+      },
+    },
+    skills: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['category_index', 'item_indexes'],
+        properties: {
+          category_index: integer,
+          item_indexes: { type: 'array', items: integer },
+        },
+      },
+    },
+  },
+} as const;
+
 export function formatZodError(error: z.ZodError): string {
   return error.issues
     .map(i => `- path ${i.path.join('.') || '(root)'}: ${i.message}`)

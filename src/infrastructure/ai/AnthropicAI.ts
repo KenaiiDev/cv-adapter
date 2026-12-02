@@ -1,5 +1,6 @@
 import type { AIProviderConfig } from '../config/AppConfig.js';
 import { BaseAIProvider, type RequestPolicy } from './base.js';
+import { AI_RESPONSE_JSON_SCHEMA } from './schemas.js';
 
 interface AnthropicResponse {
   content?: Array<{ type: string; text?: string }>;
@@ -35,6 +36,7 @@ export class AnthropicAI extends BaseAIProvider {
       body: {
         model: this.getModel(),
         max_tokens: 16000,
+        output_config: { format: { type: 'json_schema', schema: AI_RESPONSE_JSON_SCHEMA } },
         messages: [{ role: 'user', content: prompt }],
       },
     });

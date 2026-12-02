@@ -1,5 +1,6 @@
 import type { AIProviderConfig } from '../config/AppConfig.js';
 import { BaseAIProvider, type RequestPolicy } from './base.js';
+import { AI_RESPONSE_JSON_SCHEMA } from './schemas.js';
 
 interface OllamaChatResponse {
   message?: { content?: string };
@@ -41,6 +42,7 @@ export class OllamaAI extends BaseAIProvider {
         model: this.getModel(),
         messages: [{ role: 'user', content: prompt }],
         stream: false,
+        format: AI_RESPONSE_JSON_SCHEMA,
       },
     });
 

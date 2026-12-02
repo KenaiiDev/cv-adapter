@@ -18,6 +18,6 @@ export class GroqAI extends OpenAICompatibleProvider {
   }
 
   protected getRequestOptions(): Record<string, unknown> {
-    return { temperature: 0.7, max_tokens: 4096 };
+    return { temperature: 0.7, max_tokens: 4096, response_format: { type: 'json_object' } };
   }
 }
