@@ -131,6 +131,25 @@ describe('BaseAIProvider', () => {
       expect(result.summary).toBe('Tailored summary for the vacancy');
     });
 
+    it('should pass the vacancy match analysis through to the CV data', async () => {
+      const match = { score: 82, missing_keywords: ['Kubernetes'] };
+      const response = { ...createAIResponse(), match };
+      const provider = new TestProvider([JSON.stringify(response)], [response]);
+
+      const cv = await provider.generateCV(createMockProfile(), 'Vacancy', 'en');
+
+      expect(cv.match).toEqual(match);
+    });
+
+    it('should leave the match analysis out when the AI does not return it', async () => {
+      const response = createAIResponse();
+      const provider = new TestProvider([JSON.stringify(response)], [response]);
+
+      const cv = await provider.generateCV(createMockProfile(), 'Vacancy', 'en');
+
+      expect(cv).not.toHaveProperty('match');
+    });
+
     it('should preserve profile descriptions not tailored by AI', async () => {
       const provider = new TestProvider(['raw'], [{
         summary: 'Tailored summary from AI',

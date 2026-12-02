@@ -12,6 +12,7 @@ export const DEFAULT_RULES: readonly string[] = [
   'Tailor only the summary and experience descriptions, and select skills. Do not return identity, contact, company, title, date, education, or language fields.',
   'For each tailored experience description, use the zero-based profile_index of the matching experience from the source profile.',
   'Select the profile skills most relevant to the vacancy and order them by relevance. Reference each category by its zero-based category_index in the profile skills array and each skill by its zero-based index in that category items array (item_indexes). Never invent, rename, or merge skills or categories.',
+  'Assess how well the profile fits the vacancy: return match.score as an integer from 0 to 100 and match.missing_keywords with the important vacancy keywords (skills, tools, qualifications) that the profile does not show. This analysis is for the candidate only: never add missing keywords to the summary, descriptions, or skills.',
 ];
 
 export interface PromptOptions {
@@ -55,7 +56,8 @@ Output format (JSON only):
 {
   "summary": "Professional summary tailored to the vacancy",
   "experience": [{ "profile_index": 0, "description": "Tailored description for the first profile experience" }],
-  "skills": [{ "category_index": 0, "item_indexes": [1, 0] }]
+  "skills": [{ "category_index": 0, "item_indexes": [1, 0] }],
+  "match": { "score": 72, "missing_keywords": ["Kubernetes"] }
 }`;
   }
 }

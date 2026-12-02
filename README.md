@@ -13,6 +13,7 @@ TypeScript CLI that generates CVs tailored to job openings using AI. Direct PDF 
 - **Relevant skills first**: the AI selects and orders the skills from your profile that best match the vacancy, without inventing new ones
 - **Direct PDF generation with pdfmake** — no Chromium or external dependencies required
 - **Markdown export** with `--format md`
+- **Vacancy match score** and missing keywords in the preview, so you know what the CV cannot claim
 - **Bilingual**: Spanish / English
 - **Reusable profile** stored in `~/.cv-adapter/profile.json`
 - **Harvard format**: clean, ATS-friendly, optimized for one page
@@ -113,7 +114,7 @@ The command:
 1. Loads your profile from `~/.cv-adapter/profile.json`
 2. Prompts for the language (es/en) if `--lang` was not specified
 3. Calls AI to generate a tailored CV and select the most relevant profile skills
-4. Shows a preview and asks for approval (defaults to No)
+4. Shows a preview with a vacancy match score (0-100) and the vacancy keywords missing from your profile, then asks for approval (defaults to No). Missing keywords are only shown to you; they are never added to the CV
 5. Prompts for the output file name
 6. Generates the PDF directly and saves it in the current directory
 

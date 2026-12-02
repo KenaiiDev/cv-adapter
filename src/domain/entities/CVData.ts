@@ -3,6 +3,13 @@ export interface SkillCategory {
   items: string[];
 }
 
+/** Advisory analysis of how well the profile fits the vacancy; never rendered in the CV. */
+export interface VacancyMatch {
+  /** 0-100 */
+  score: number;
+  missing_keywords: string[];
+}
+
 export interface CVData {
   name: string;
   contact: {
@@ -28,6 +35,7 @@ export interface CVData {
   }[];
   skills: SkillCategory[];
   languages: { language: string; level: string }[];
+  match?: VacancyMatch;
   generated_at: string;
 }
 

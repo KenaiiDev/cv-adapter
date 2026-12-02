@@ -58,4 +58,43 @@ describe('formatCVPreview', () => {
       'English (Native)',
     ].join('\n'));
   });
+
+  it('shows the vacancy match score and missing keywords after the CV sections', () => {
+    const preview = formatCVPreview({
+      name: 'Ada Lovelace',
+      contact: { email: '' },
+      summary: 'Pioneer.',
+      experience: [],
+      education: [],
+      skills: [],
+      languages: [],
+      match: { score: 78, missing_keywords: ['Kubernetes', 'Go'] },
+      generated_at: '2024-02-01T00:00:00.000Z',
+    });
+
+    expect(preview.endsWith([
+      'Profile',
+      'Pioneer.',
+      '',
+      'Vacancy match',
+      'Score: 78/100',
+      'Missing keywords: Kubernetes, Go',
+    ].join('\n'))).toBe(true);
+  });
+
+  it('says when no vacancy keywords are missing', () => {
+    const preview = formatCVPreview({
+      name: 'Ada Lovelace',
+      contact: { email: '' },
+      summary: '',
+      experience: [],
+      education: [],
+      skills: [],
+      languages: [],
+      match: { score: 95, missing_keywords: [] },
+      generated_at: '2024-02-01T00:00:00.000Z',
+    });
+
+    expect(preview).toContain('Score: 95/100\nMissing keywords: none');
+  });
 });

@@ -14,6 +14,10 @@ export interface AIResponse {
     category_index: number;
     item_indexes: number[];
   }>;
+  match?: {
+    score: number;
+    missing_keywords: string[];
+  };
 }
 
 const ProfileIndexSchema = z.number().int().nonnegative();
@@ -32,6 +36,12 @@ export const CVDataSchema = z.object({
       item_indexes: z.array(ProfileIndexSchema).nonempty(),
     })
   ),
+  match: z
+    .object({
+      score: z.number().int().min(0).max(100),
+      missing_keywords: z.array(NonBlankTextSchema),
+    })
+    .optional(),
 }) satisfies z.ZodType<AIResponse>;
 
 const integer = { type: 'integer' } as const;
@@ -44,7 +54,7 @@ const integer = { type: 'integer' } as const;
 export const AI_RESPONSE_JSON_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['summary', 'experience', 'skills'],
+  required: ['summary', 'experience', 'skills', 'match'],
   properties: {
     summary: { type: 'string' },
     experience: {
@@ -69,6 +79,15 @@ export const AI_RESPONSE_JSON_SCHEMA = {
           category_index: integer,
           item_indexes: { type: 'array', items: integer },
         },
+      },
+    },
+    match: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['score', 'missing_keywords'],
+      properties: {
+        score: integer,
+        missing_keywords: { type: 'array', items: { type: 'string' } },
       },
     },
   },

@@ -141,4 +141,12 @@ describe('DEFAULT_RULES', () => {
     const hasDatePlaceholder = DEFAULT_RULES.some(r => r.includes('${currentDate}'));
     expect(hasDatePlaceholder).toBe(true);
   });
+
+  it('asks for a vacancy match score and missing keywords without adding them to the CV', () => {
+    const prompt = new PromptBuilder().build(createMockProfile(), 'Vacancy', 'en', { currentDate: '2026-06-16' });
+
+    expect(prompt).toContain('match.score as an integer from 0 to 100');
+    expect(prompt).toContain('never add missing keywords to the summary, descriptions, or skills');
+    expect(prompt).toContain('"match": { "score": 72, "missing_keywords": ["Kubernetes"] }');
+  });
 });
