@@ -1,3 +1,4 @@
+import type { AIProviderConfig } from '../config/AppConfig.js';
 import type { Profile } from '../../domain/entities/Profile.js';
 import type { CVData } from '../../domain/entities/CVData.js';
 import type { Language } from '../../interfaces/IAIProvider.js';
@@ -8,16 +9,20 @@ import { DomainError } from '../../domain/errors/DomainError.js';
 const promptBuilder = new PromptBuilder();
 
 export class OllamaAI extends BaseAIProvider {
+  constructor(private readonly config: AIProviderConfig = {}) {
+    super();
+  }
+
   getProviderName(): string {
     return 'ollama';
   }
 
   getModel(): string {
-    return process.env.OLLAMA_MODEL || 'llama3.2';
+    return this.config.model || 'llama3.2';
   }
 
   getEndpoint(): string {
-    const baseUrl = process.env.OLLAMA_BASE_URL || 'http://localhost:11434';
+    const baseUrl = this.config.baseUrl || 'http://localhost:11434';
     return `${baseUrl}/api/chat`;
   }
 
@@ -57,5 +62,3 @@ export class OllamaAI extends BaseAIProvider {
     }
   }
 }
-
-export const ollamaAI = new OllamaAI();

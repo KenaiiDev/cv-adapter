@@ -1,3 +1,4 @@
+import type { AIProviderConfig } from "../config/AppConfig.js";
 import type { Profile } from "../../domain/entities/Profile.js";
 import type { CVData } from "../../domain/entities/CVData.js";
 import type { Language } from "../../interfaces/IAIProvider.js";
@@ -16,12 +17,16 @@ interface GeminiResponse {
 }
 
 export class GeminiAI extends BaseAIProvider {
+  constructor(private readonly config: AIProviderConfig = {}) {
+    super();
+  }
+
   getProviderName(): string {
     return "gemini";
   }
 
   getModel(): string {
-    return process.env.GEMINI_MODEL || "gemini-3.8-flash";
+    return this.config.model || "gemini-3.8-flash";
   }
 
   getEndpoint(): string {
@@ -29,7 +34,7 @@ export class GeminiAI extends BaseAIProvider {
   }
 
   protected getAPIKey(): string {
-    const key = process.env.AI_API_KEY;
+    const key = this.config.apiKey;
     if (!key) {
       throw new DomainError(
         "Gemini API key not configured",
@@ -90,5 +95,3 @@ export class GeminiAI extends BaseAIProvider {
     }
   }
 }
-
-export const geminiAI = new GeminiAI();

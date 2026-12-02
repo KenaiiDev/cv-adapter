@@ -5,19 +5,21 @@ import { OpenAIProvider } from '../../../../src/infrastructure/ai/OpenAI.ts';
 import { AnthropicAI } from '../../../../src/infrastructure/ai/AnthropicAI.ts';
 import { OllamaAI } from '../../../../src/infrastructure/ai/OllamaAI.ts';
 import type { BaseAIProvider } from '../../../../src/infrastructure/ai/base.ts';
+import type { AIProviderConfig } from '../../../../src/infrastructure/config/AppConfig.ts';
+import { DomainError } from '../../../../src/domain/errors/DomainError.ts';
 import { createMockProfile } from '../../../helpers/mockData.ts';
 
 const providers: Array<{
   name: string;
   envVar: string;
   defaultModel: string;
-  create: () => BaseAIProvider;
+  create: (config?: AIProviderConfig) => BaseAIProvider;
 }> = [
-  { name: 'GroqAI', envVar: 'GROQ_MODEL', defaultModel: 'openai/gpt-oss-120b', create: () => new GroqAI() },
-  { name: 'GeminiAI', envVar: 'GEMINI_MODEL', defaultModel: 'gemini-3.8-flash', create: () => new GeminiAI() },
-  { name: 'OpenAIProvider', envVar: 'OPENAI_MODEL', defaultModel: 'gpt-6-luna', create: () => new OpenAIProvider() },
-  { name: 'AnthropicAI', envVar: 'ANTHROPIC_MODEL', defaultModel: 'claude-haiku-5-5', create: () => new AnthropicAI() },
-  { name: 'OllamaAI', envVar: 'OLLAMA_MODEL', defaultModel: 'llama3.2', create: () => new OllamaAI() },
+  { name: 'GroqAI', envVar: 'GROQ_MODEL', defaultModel: 'openai/gpt-oss-120b', create: config => new GroqAI(config) },
+  { name: 'GeminiAI', envVar: 'GEMINI_MODEL', defaultModel: 'gemini-3.8-flash', create: config => new GeminiAI(config) },
+  { name: 'OpenAIProvider', envVar: 'OPENAI_MODEL', defaultModel: 'gpt-6-luna', create: config => new OpenAIProvider(config) },
+  { name: 'AnthropicAI', envVar: 'ANTHROPIC_MODEL', defaultModel: 'claude-haiku-5-5', create: config => new AnthropicAI(config) },
+  { name: 'OllamaAI', envVar: 'OLLAMA_MODEL', defaultModel: 'llama3.2', create: config => new OllamaAI(config) },
 ];
 
 const validAIResponse = JSON.stringify({
@@ -46,23 +48,68 @@ afterEach(() => {
 
 describe('AI provider models', () => {
   describe.each(providers)('$name', ({ envVar, defaultModel, create }) => {
-    it(`uses ${envVar} when it is set`, () => {
-      vi.stubEnv(envVar, 'custom-model');
-
-      expect(create().getModel()).toBe('custom-model');
+    it('uses the injected model', () => {
+      expect(create({ model: 'custom-model' }).getModel()).toBe('custom-model');
     });
 
-    it('falls back to a current default model when the variable is unset', () => {
-      vi.stubEnv(envVar, '');
+    it('falls back to a current default model when no model is injected', () => {
+      expect(create().getModel()).toBe(defaultModel);
+    });
+
+    it(`ignores ${envVar} in process.env; configuration is injected`, () => {
+      vi.stubEnv(envVar, 'env-model');
 
       expect(create().getModel()).toBe(defaultModel);
     });
   });
 });
 
+describe('AI provider API keys', () => {
+  it.each(providers.filter(provider => provider.name !== 'OllamaAI'))(
+    '$name sends the injected API key and ignores AI_API_KEY in process.env',
+    async ({ create }) => {
+      vi.stubEnv('AI_API_KEY', 'env-key');
+      const fetchMock = stubFetch({
+        choices: [{ message: { content: validAIResponse } }],
+        content: [{ type: 'text', text: validAIResponse }],
+        candidates: [{ content: { parts: [{ text: validAIResponse }] } }],
+      });
+
+      await create({ apiKey: 'injected-key' }).generateCV(createMockProfile(), 'Vacancy', 'en');
+
+      const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      const sent = `${url} ${JSON.stringify(init.headers)}`;
+      expect(sent).toContain('injected-key');
+      expect(sent).not.toContain('env-key');
+    },
+  );
+
+  it.each(providers.filter(provider => provider.name !== 'OllamaAI'))(
+    '$name rejects a request when no API key is injected',
+    async ({ create }) => {
+      vi.stubEnv('AI_API_KEY', 'env-key');
+      stubFetch({});
+
+      await expect(create().generateCV(createMockProfile(), 'Vacancy', 'en')).rejects.toMatchObject({
+        code: 'AI_ERROR',
+        suggestion: 'Set AI_API_KEY in your .env file',
+      });
+      await expect(create().generateCV(createMockProfile(), 'Vacancy', 'en')).rejects.toBeInstanceOf(DomainError);
+    },
+  );
+
+  it('OllamaAI calls the injected base URL', async () => {
+    vi.stubEnv('OLLAMA_BASE_URL', 'http://env-host:1');
+    const fetchMock = stubFetch({ message: { content: validAIResponse } });
+
+    await new OllamaAI({ baseUrl: 'http://ollama.internal:11434' }).generateCV(createMockProfile(), 'Vacancy', 'en');
+
+    expect(fetchMock.mock.calls[0][0]).toBe('http://ollama.internal:11434/api/chat');
+  });
+});
+
 describe('AI provider requests', () => {
   it('AnthropicAI reads the text block when a thinking block comes first', async () => {
-    vi.stubEnv('AI_API_KEY', 'test-key');
     const fetchMock = stubFetch({
       content: [
         { type: 'thinking', thinking: '' },
@@ -70,7 +117,7 @@ describe('AI provider requests', () => {
       ],
     });
 
-    const cv = await new AnthropicAI().generateCV(createMockProfile(), 'Vacancy', 'en');
+    const cv = await new AnthropicAI({ apiKey: 'test-key' }).generateCV(createMockProfile(), 'Vacancy', 'en');
 
     expect(cv.summary).toBe('Tailored summary');
     expect(sentBody(fetchMock)).toMatchObject({ model: 'claude-haiku-5-5', max_tokens: 16000 });
@@ -78,10 +125,9 @@ describe('AI provider requests', () => {
   });
 
   it('OpenAIProvider sends max_completion_tokens without temperature', async () => {
-    vi.stubEnv('AI_API_KEY', 'test-key');
     const fetchMock = stubFetch({ choices: [{ message: { content: validAIResponse } }] });
 
-    const cv = await new OpenAIProvider().generateCV(createMockProfile(), 'Vacancy', 'en');
+    const cv = await new OpenAIProvider({ apiKey: 'test-key' }).generateCV(createMockProfile(), 'Vacancy', 'en');
 
     expect(cv.summary).toBe('Tailored summary');
     const body = sentBody(fetchMock);
@@ -91,21 +137,17 @@ describe('AI provider requests', () => {
   });
 
   it('GroqAI sends the configured model', async () => {
-    vi.stubEnv('AI_API_KEY', 'test-key');
-    vi.stubEnv('GROQ_MODEL', 'qwen/qwen3.8-27b');
     const fetchMock = stubFetch({ choices: [{ message: { content: validAIResponse } }] });
 
-    await new GroqAI().generateCV(createMockProfile(), 'Vacancy', 'en');
+    await new GroqAI({ apiKey: 'test-key', model: 'qwen/qwen3.8-27b' }).generateCV(createMockProfile(), 'Vacancy', 'en');
 
     expect(sentBody(fetchMock)).toMatchObject({ model: 'qwen/qwen3.8-27b' });
   });
 
   it('GeminiAI calls the configured model endpoint', async () => {
-    vi.stubEnv('AI_API_KEY', 'test-key');
-    vi.stubEnv('GEMINI_MODEL', 'gemini-3.6-flash');
-    const fetchMock = stubFetch({ candidates: [{ content: { parts: [{ text: validAIResponse } ] } }] });
+    const fetchMock = stubFetch({ candidates: [{ content: { parts: [{ text: validAIResponse }] } }] });
 
-    await new GeminiAI().generateCV(createMockProfile(), 'Vacancy', 'en');
+    await new GeminiAI({ apiKey: 'test-key', model: 'gemini-3.6-flash' }).generateCV(createMockProfile(), 'Vacancy', 'en');
 
     expect(String(fetchMock.mock.calls[0][0])).toContain('/models/gemini-3.6-flash:generateContent');
   });

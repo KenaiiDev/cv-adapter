@@ -1,4 +1,4 @@
-import * as dotenv from 'dotenv';
+import type { AIProviderConfig } from '../config/AppConfig.js';
 import type { Profile } from '../../domain/entities/Profile.js';
 import type { CVData } from '../../domain/entities/CVData.js';
 import type { Language } from '../../interfaces/IAIProvider.js';
@@ -6,17 +6,19 @@ import { BaseAIProvider } from './base.js';
 import { PromptBuilder, type PromptOptions } from './PromptBuilder.js';
 import { DomainError } from '../../domain/errors/DomainError.js';
 
-dotenv.config();
-
 const promptBuilder = new PromptBuilder();
 
 export class GroqAI extends BaseAIProvider {
+  constructor(private readonly config: AIProviderConfig = {}) {
+    super();
+  }
+
   getProviderName(): string {
     return 'groq';
   }
 
   getModel(): string {
-    return process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
+    return this.config.model || 'openai/gpt-oss-120b';
   }
 
   getEndpoint(): string {
@@ -24,7 +26,7 @@ export class GroqAI extends BaseAIProvider {
   }
 
   private getAPIKey(): string {
-    const key = process.env.AI_API_KEY;
+    const key = this.config.apiKey;
     if (!key) {
       throw new DomainError(
         'Groq API key not configured',
@@ -80,5 +82,3 @@ export class GroqAI extends BaseAIProvider {
     }
   }
 }
-
-export const groqAI = new GroqAI();

@@ -1,3 +1,4 @@
+import type { AIProviderConfig } from '../config/AppConfig.js';
 import type { Profile } from '../../domain/entities/Profile.js';
 import type { CVData } from '../../domain/entities/CVData.js';
 import type { Language } from '../../interfaces/IAIProvider.js';
@@ -12,12 +13,16 @@ interface AnthropicResponse {
 }
 
 export class AnthropicAI extends BaseAIProvider {
+  constructor(private readonly config: AIProviderConfig = {}) {
+    super();
+  }
+
   getProviderName(): string {
     return 'anthropic';
   }
 
   getModel(): string {
-    return process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5';
+    return this.config.model || 'claude-haiku-5-5';
   }
 
   getEndpoint(): string {
@@ -25,7 +30,7 @@ export class AnthropicAI extends BaseAIProvider {
   }
 
   protected getAPIKey(): string {
-    const key = process.env.AI_API_KEY;
+    const key = this.config.apiKey;
     if (!key) {
       throw new DomainError(
         'Anthropic API key not configured',
@@ -72,5 +77,3 @@ export class AnthropicAI extends BaseAIProvider {
     }
   }
 }
-
-export const anthropicAI = new AnthropicAI();

@@ -1,3 +1,4 @@
+import type { AIProviderConfig } from '../config/AppConfig.js';
 import type { Profile } from '../../domain/entities/Profile.js';
 import type { CVData } from '../../domain/entities/CVData.js';
 import type { Language } from '../../interfaces/IAIProvider.js';
@@ -8,12 +9,16 @@ import { DomainError } from '../../domain/errors/DomainError.js';
 const promptBuilder = new PromptBuilder();
 
 export class OpenAIProvider extends BaseAIProvider {
+  constructor(private readonly config: AIProviderConfig = {}) {
+    super();
+  }
+
   getProviderName(): string {
     return 'openai';
   }
 
   getModel(): string {
-    return process.env.OPENAI_MODEL || 'gpt-6-luna';
+    return this.config.model || 'gpt-6-luna';
   }
 
   getEndpoint(): string {
@@ -21,7 +26,7 @@ export class OpenAIProvider extends BaseAIProvider {
   }
 
   protected getAPIKey(): string {
-    const key = process.env.AI_API_KEY;
+    const key = this.config.apiKey;
     if (!key) {
       throw new DomainError(
         'OpenAI API key not configured',
@@ -67,5 +72,3 @@ export class OpenAIProvider extends BaseAIProvider {
     }
   }
 }
-
-export const openAI = new OpenAIProvider();
