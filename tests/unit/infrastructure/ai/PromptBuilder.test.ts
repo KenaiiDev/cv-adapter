@@ -149,4 +149,12 @@ describe('DEFAULT_RULES', () => {
     expect(prompt).toContain('never add missing keywords to the summary, descriptions, or skills');
     expect(prompt).toContain('"match": { "score": 72, "missing_keywords": ["Kubernetes"] }');
   });
+
+  it('asks the AI to select and order the most relevant experiences without inventing any', () => {
+    const prompt = new PromptBuilder().build(createMockProfile(), 'Vacancy', 'en', { currentDate: '2026-06-16' });
+
+    expect(prompt).toContain('Select the profile experiences most relevant to the vacancy and order them by relevance');
+    expect(prompt).toContain('Experiences you do not reference are left out of the CV');
+    expect(prompt).toContain('Never invent experiences');
+  });
 });
