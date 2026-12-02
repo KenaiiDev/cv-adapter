@@ -102,6 +102,12 @@ pnpm dev -- init --pdf ~/cv/CV_Lucas_Villanueva.pdf --lang es
 pnpm dev -- generate "Senior Python Developer at Mercado Libre - Requirements: Python, Django, PostgreSQL, 3+ years experience"
 ```
 
+For long vacancies, read the text from a file instead of passing it as an argument (use one or the other, not both):
+
+```bash
+pnpm dev -- generate --file vacancy.txt --lang en
+```
+
 The command:
 1. Loads your profile from `~/.cv-adapter/profile.json`
 2. Prompts for the language (es/en) if `--lang` was not specified
@@ -160,6 +166,7 @@ Set `EDITOR` to an editor executable, for example `export EDITOR=vim`. Editor ar
 | `pnpm dev -- generate "<vacancy>"` | Generate a CV tailored to a job opening |
 | `pnpm dev -- generate "<vacancy>" --lang <es\|en>` | Generate a CV in a specific language |
 | `pnpm dev -- generate "<vacancy>" --lang <es\|en> --yes` | Generate without interactive approval |
+| `pnpm dev -- generate --file <path>` | Read the vacancy from a file |
 | `pnpm dev -- profile` / `--show` | Show the current profile |
 | `pnpm dev -- profile --edit` | Edit the staged profile in `$EDITOR` |
 | `pnpm dev -- interactive` (alias `i`) | Interactive mode (menu) |
