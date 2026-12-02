@@ -1,3 +1,4 @@
+import * as path from 'path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mock, type MockProxy } from 'vitest-mock-extended';
 import { GenerateCommand } from '../../../src/application/commands/GenerateCommand.ts';
@@ -71,6 +72,17 @@ describe('GenerateCommand', () => {
     expect(pdfGenerator.generate).toHaveBeenCalledWith(cvData, 'en');
     expect(fileWriter.write).toHaveBeenCalledWith(
       expect.stringMatching(/ada-cv\.pdf$/),
+      Buffer.from('pdf'),
+    );
+  });
+
+  it('keeps the PDF inside the current directory when the filename contains a path', async () => {
+    prompts.requestFilename.mockResolvedValue('../../outside/ada-cv');
+
+    await command.execute('Software engineer vacancy', 'en');
+
+    expect(fileWriter.write).toHaveBeenCalledWith(
+      path.resolve(process.cwd(), 'outside-ada-cv.pdf'),
       Buffer.from('pdf'),
     );
   });
