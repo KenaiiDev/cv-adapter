@@ -195,17 +195,13 @@ export abstract class BaseAIProvider implements IAIProvider {
   }
 
   private complete(cvData: AIResponse, profile: Profile): CVData {
-    const descriptions = new Map(
-      cvData.experience.map(experience => [experience.profile_index, experience.description])
-    );
-
     return {
       name: profile.name,
       contact: profile.contact,
       summary: cvData.summary,
-      experience: profile.experience.map((experience, index) => ({
-        ...experience,
-        description: descriptions.get(index) ?? experience.description,
+      experience: cvData.experience.map(({ profile_index, description }) => ({
+        ...profile.experience[profile_index],
+        description,
       })),
       education: profile.education,
       skills: cvData.skills.map(({ category_index, item_indexes }) => {
@@ -222,6 +218,10 @@ export abstract class BaseAIProvider implements IAIProvider {
   }
 
   private validateExperienceReferences(cvData: AIResponse, profile: Profile): string | undefined {
+    if (cvData.experience.length === 0 && profile.experience.length > 0) {
+      return '- path experience: select at least one profile experience';
+    }
+
     const invalidReference = cvData.experience.find(
       experience => experience.profile_index >= profile.experience.length
     );

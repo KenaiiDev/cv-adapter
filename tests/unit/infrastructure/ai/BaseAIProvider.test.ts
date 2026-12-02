@@ -123,7 +123,6 @@ describe('BaseAIProvider', () => {
       expect(result.contact).toEqual(profile.contact);
       expect(result.experience).toEqual([
         { ...profile.experience[0], description: 'Tailored description for the first role' },
-        profile.experience[1],
       ]);
       expect(result.education).toEqual(profile.education);
       expect(result.skills).toEqual(profile.skills);
@@ -150,28 +149,61 @@ describe('BaseAIProvider', () => {
       expect(cv).not.toHaveProperty('match');
     });
 
-    it('should preserve profile descriptions not tailored by AI', async () => {
+    it('should order experiences as the AI selected them, rebuilding facts from the profile', async () => {
       const provider = new TestProvider(['raw'], [{
         summary: 'Tailored summary from AI',
-        experience: [],
+        experience: [
+          { profile_index: 1, description: 'Most relevant role first' },
+          { profile_index: 0, description: 'Second most relevant role' },
+        ],
         skills: ALL_PROFILE_SKILLS,
       }]);
 
       const result = await provider.generateCV(profile, 'vacancy', 'es');
 
-      expect(result.name).toBe(profile.name);
-      expect(result.contact).toEqual(profile.contact);
-      expect(result.summary).toBe('Tailored summary from AI');
-      expect(result.experience).toEqual(profile.experience);
-      expect(result.skills).toEqual(profile.skills);
+      expect(result.experience).toEqual([
+        { ...profile.experience[1], description: 'Most relevant role first' },
+        { ...profile.experience[0], description: 'Second most relevant role' },
+      ]);
+    });
+
+    it('should leave out experiences the AI did not select', async () => {
+      const provider = new TestProvider(['raw'], [{
+        summary: 'Tailored summary from AI',
+        experience: [{ profile_index: 1, description: 'Only relevant role' }],
+        skills: ALL_PROFILE_SKILLS,
+      }]);
+
+      const result = await provider.generateCV(profile, 'vacancy', 'es');
+
+      expect(result.experience).toEqual([{ ...profile.experience[1], description: 'Only relevant role' }]);
       expect(provider.callAPICalls).toHaveLength(1);
+    });
+
+    it('should retry with feedback when no experience is selected from a profile that has experience', async () => {
+      const provider = new TestProvider(['raw1', 'raw2'], [
+        { summary: 'Tailored summary from AI', experience: [], skills: ALL_PROFILE_SKILLS },
+        createAIResponse(),
+      ]);
+
+      await provider.generateCV(profile, 'vacancy', 'es');
+
+      expect(provider.buildPromptCalls[1].previousError).toBe('- path experience: select at least one profile experience');
+    });
+
+    it('should accept an empty experience selection when the profile has no experience', async () => {
+      const provider = new TestProvider(['raw'], [{ summary: 'Tailored summary from AI', experience: [], skills: ALL_PROFILE_SKILLS }]);
+
+      const result = await provider.generateCV({ ...profile, experience: [] }, 'vacancy', 'es');
+
+      expect(result.experience).toEqual([]);
     });
 
     it('should reject AI-invented skills and retry with feedback', async () => {
       const provider = new TestProvider(['raw1', 'raw2'], [
         {
           summary: 'Tailored summary from AI',
-          experience: [],
+          experience: [{ profile_index: 0, description: 'Tailored description' }],
           skills: [{ category: 'Invented', items: ['Fabricated Skill'] }],
         },
         createAIResponse(),
@@ -188,7 +220,7 @@ describe('BaseAIProvider', () => {
     it('should build skills from the AI selection in the AI order', async () => {
       const provider = new TestProvider(['raw'], [{
         summary: 'Tailored summary from AI',
-        experience: [],
+        experience: [{ profile_index: 0, description: 'Tailored description' }],
         skills: [
           { category_index: 1, item_indexes: [1] },
           { category_index: 0, item_indexes: [1, 0] },
@@ -232,7 +264,7 @@ describe('BaseAIProvider', () => {
       },
     ])('should retry with feedback when the AI returns $case', async ({ skills, error }) => {
       const provider = new TestProvider(['raw1', 'raw2'], [
-        { summary: 'Tailored summary from AI', experience: [], skills },
+        { summary: 'Tailored summary from AI', experience: [{ profile_index: 0, description: 'Tailored description' }], skills },
         createAIResponse(),
       ]);
 
@@ -244,7 +276,7 @@ describe('BaseAIProvider', () => {
     });
 
     it('should accept an empty skill selection when the profile has no skills', async () => {
-      const provider = new TestProvider(['raw'], [{ summary: 'Tailored summary from AI', experience: [], skills: [] }]);
+      const provider = new TestProvider(['raw'], [{ summary: 'Tailored summary from AI', experience: [{ profile_index: 0, description: 'Tailored description' }], skills: [] }]);
 
       const result = await provider.generateCV(createMockProfile({ skills: [] }), 'vacancy', 'es');
 
