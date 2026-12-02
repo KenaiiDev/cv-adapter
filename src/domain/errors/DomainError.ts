@@ -4,6 +4,7 @@ export type ErrorCode =
   | 'AI_VALIDATION'
   | 'PROFILE_NOT_FOUND'
   | 'INVALID_LANG'
+  | 'INVALID_FORMAT'
   | 'FILE_NOT_FOUND'
   | 'INVALID_JSON'
   | 'INVALID_PROFILE'

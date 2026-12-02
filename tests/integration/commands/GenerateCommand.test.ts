@@ -7,6 +7,7 @@ import type { IProfileRepository } from '../../../src/interfaces/IProfileReposit
 import type { GeneratedCVReview } from '../../../src/interfaces/GeneratedCVReview.ts';
 import type { GeneratePrompts } from '../../../src/interfaces/GeneratePrompts.ts';
 import type { IPDFGenerator } from '../../../src/interfaces/IPDFGenerator.ts';
+import type { CVDocumentGenerator } from '../../../src/interfaces/CVDocumentGenerator.ts';
 import type { FileWriter } from '../../../src/interfaces/FileWriter.ts';
 import type { Logger } from '../../../src/interfaces/Logger.ts';
 import type { CVData } from '../../../src/domain/entities/CVData.ts';
@@ -18,6 +19,7 @@ describe('GenerateCommand', () => {
   let review: MockProxy<GeneratedCVReview>;
   let prompts: MockProxy<GeneratePrompts>;
   let pdfGenerator: MockProxy<IPDFGenerator>;
+  let markdownGenerator: MockProxy<CVDocumentGenerator>;
   let fileWriter: MockProxy<FileWriter>;
   let logger: MockProxy<Logger>;
   let command: GenerateCommand;
@@ -43,6 +45,7 @@ describe('GenerateCommand', () => {
     review = mock<GeneratedCVReview>();
     prompts = mock<GeneratePrompts>();
     pdfGenerator = mock<IPDFGenerator>();
+    markdownGenerator = mock<CVDocumentGenerator>();
     fileWriter = mock<FileWriter>();
     logger = mock<Logger>();
 
@@ -52,13 +55,14 @@ describe('GenerateCommand', () => {
     review.review.mockResolvedValue(true);
     prompts.requestFilename.mockResolvedValue('ada-cv');
     pdfGenerator.generate.mockResolvedValue(Buffer.from('pdf'));
+    markdownGenerator.generate.mockResolvedValue(Buffer.from('# md'));
 
     command = new GenerateCommand(
       repository,
       () => aiProvider,
       review,
       prompts,
-      pdfGenerator,
+      { pdf: pdfGenerator, md: markdownGenerator },
       fileWriter,
       logger,
     );
@@ -74,6 +78,27 @@ describe('GenerateCommand', () => {
       expect.stringMatching(/ada-cv\.pdf$/),
       Buffer.from('pdf'),
     );
+  });
+
+  it('exports the approved CV as Markdown with --format md', async () => {
+    await command.execute('Data engineer', 'en', { format: 'md' });
+
+    expect(markdownGenerator.generate).toHaveBeenCalledWith(cvData, 'en');
+    expect(pdfGenerator.generate).not.toHaveBeenCalled();
+    expect(fileWriter.write).toHaveBeenCalledWith(path.resolve(process.cwd(), 'ada-cv.md'), Buffer.from('# md'));
+    expect(logger.log).toHaveBeenCalledWith('📄 Generating Markdown...');
+    expect(logger.log).toHaveBeenCalledWith(`✅ Markdown saved to: ${path.resolve(process.cwd(), 'ada-cv.md')}`);
+  });
+
+  it('rejects an unsupported output format before calling the AI', async () => {
+    await expect(command.execute('Data engineer', 'en', { format: 'docx' })).rejects.toMatchObject({
+      message: 'Unsupported output format: docx',
+      code: 'INVALID_FORMAT',
+      suggestion: 'Use --format pdf or --format md',
+    });
+
+    expect(aiProvider.generateCV).not.toHaveBeenCalled();
+    expect(fileWriter.write).not.toHaveBeenCalled();
   });
 
   it('keeps the PDF inside the current directory when the filename contains a path', async () => {

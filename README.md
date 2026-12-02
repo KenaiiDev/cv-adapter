@@ -12,6 +12,7 @@ TypeScript CLI that generates CVs tailored to job openings using AI. Direct PDF 
 - **Multi-provider AI**: Groq, Gemini, OpenAI, Anthropic, Ollama, using each provider's JSON or structured output mode
 - **Relevant skills first**: the AI selects and orders the skills from your profile that best match the vacancy, without inventing new ones
 - **Direct PDF generation with pdfmake** — no Chromium or external dependencies required
+- **Markdown export** with `--format md`
 - **Bilingual**: Spanish / English
 - **Reusable profile** stored in `~/.cv-adapter/profile.json`
 - **Harvard format**: clean, ATS-friendly, optimized for one page
@@ -118,6 +119,12 @@ The command:
 
 Example output: `cv-senior-python.pdf` in your working directory. The filename is sanitized: path separators, `..` and invalid characters are removed, so the PDF is always written to the working directory.
 
+Use `--format md` to export the approved CV as Markdown (`<name>.md`) instead of PDF. The Markdown file has the same sections and order as the PDF:
+
+```bash
+pnpm dev -- generate --file vacancy.txt --lang en --format md
+```
+
 Without a TTY (scripts, CI), generation is refused unless `--yes` approves it explicitly. `--lang` is then required, and the PDF is saved as `CV-generated.pdf`:
 
 ```bash
@@ -167,6 +174,7 @@ Set `EDITOR` to an editor executable, for example `export EDITOR=vim`. Editor ar
 | `pnpm dev -- generate "<vacancy>" --lang <es\|en>` | Generate a CV in a specific language |
 | `pnpm dev -- generate "<vacancy>" --lang <es\|en> --yes` | Generate without interactive approval |
 | `pnpm dev -- generate --file <path>` | Read the vacancy from a file |
+| `pnpm dev -- generate "<vacancy>" --format md` | Export the CV as Markdown instead of PDF |
 | `pnpm dev -- profile` / `--show` | Show the current profile |
 | `pnpm dev -- profile --edit` | Edit the staged profile in `$EDITOR` |
 | `pnpm dev -- interactive` (alias `i`) | Interactive mode (menu) |

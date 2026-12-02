@@ -1,13 +1,6 @@
 import type { CVData, SkillCategory } from '../../domain/entities/CVData.js';
 import type { Language } from '../../interfaces/IAIProvider.js';
-
-export interface CVLabels {
-  profile: string;
-  experience: string;
-  education: string;
-  skills: string;
-  languages: string;
-}
+import { getCVSectionLabels } from '../CVSectionLabels.js';
 
 interface DocDefinition {
   content: any[];
@@ -18,24 +11,6 @@ interface DocDefinition {
 }
 
 export class CVDataToPdfmakeConverter {
-  private getLabels(lang: Language): CVLabels {
-    return lang === 'es'
-      ? {
-          profile: 'PERFIL',
-          experience: 'EXPERIENCIA PROFESIONAL',
-          education: 'EDUCACIÓN',
-          skills: 'HABILIDADES',
-          languages: 'IDIOMAS',
-        }
-      : {
-          profile: 'PROFILE',
-          experience: 'EXPERIENCE',
-          education: 'EDUCATION',
-          skills: 'SKILLS',
-          languages: 'LANGUAGES',
-        };
-  }
-
   private parseSkillHighlights(text: string): any[] {
     const parts: any[] = [];
     const regex = /\[([^\]]+)\]/g;
@@ -92,7 +67,7 @@ export class CVDataToPdfmakeConverter {
   }
 
   toDocDefinition(cvData: CVData, lang: Language): DocDefinition {
-    const labels = this.getLabels(lang);
+    const labels = getCVSectionLabels(lang);
     const content: any[] = [];
 
     content.push({ text: cvData.name.toUpperCase(), style: 'name', alignment: 'center' });

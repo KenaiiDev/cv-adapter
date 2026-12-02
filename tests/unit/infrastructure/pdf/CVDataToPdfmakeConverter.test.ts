@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { CVDataToPdfmakeConverter } from '../../../../src/infrastructure/pdf/CVDataToPdfmakeConverter.ts';
+import { getCVSectionLabels } from '../../../../src/infrastructure/CVSectionLabels.ts';
 import { createMockCVData } from '../../../helpers/mockData.ts';
 
 describe('CVDataToPdfmakeConverter', () => {
@@ -9,9 +10,9 @@ describe('CVDataToPdfmakeConverter', () => {
     converter = new CVDataToPdfmakeConverter();
   });
 
-  describe('getLabels', () => {
+  describe('section labels', () => {
     it('should return Spanish labels in uppercase when language is es', () => {
-      const labels = (converter as any).getLabels('es');
+      const labels = getCVSectionLabels('es');
       expect(labels.profile).toBe('PERFIL');
       expect(labels.experience).toBe('EXPERIENCIA PROFESIONAL');
       expect(labels.education).toBe('EDUCACIÓN');
@@ -20,7 +21,7 @@ describe('CVDataToPdfmakeConverter', () => {
     });
 
     it('should return English labels in uppercase when language is en', () => {
-      const labels = (converter as any).getLabels('en');
+      const labels = getCVSectionLabels('en');
       expect(labels.profile).toBe('PROFILE');
       expect(labels.experience).toBe('EXPERIENCE');
       expect(labels.education).toBe('EDUCATION');

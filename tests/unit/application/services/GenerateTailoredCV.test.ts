@@ -40,7 +40,7 @@ describe('GenerateTailoredCV', () => {
 
     const result = await useCase.execute({ profile, vacancy: 'Data engineer', language: 'en', approval });
 
-    expect(result).toEqual({ status: 'approved', cvData, pdf });
+    expect(result).toEqual({ status: 'approved', cvData, document: pdf });
     expect(aiProvider.generateCV).toHaveBeenCalledWith(profile, 'Data engineer', 'en');
     expect(approval.review).toHaveBeenCalledWith(cvData);
     expect(pdfGenerator.generate).toHaveBeenCalledWith(cvData, 'en');
@@ -53,6 +53,16 @@ describe('GenerateTailoredCV', () => {
 
     expect(result).toEqual({ status: 'cancelled', cvData });
     expect(pdfGenerator.generate).not.toHaveBeenCalled();
+  });
+
+  it('names the rendered document format in its progress message', async () => {
+    approval.review.mockResolvedValue(true);
+    const markdownUseCase = new GenerateTailoredCV(aiProvider, pdfGenerator, logger, 'Markdown');
+
+    await markdownUseCase.execute({ profile, vacancy: 'Data engineer', language: 'en', approval });
+
+    expect(logger.log).toHaveBeenCalledWith('📄 Generating Markdown...');
+    expect(logger.log).not.toHaveBeenCalledWith('📄 Generating PDF...');
   });
 
   it('does not ask for approval when generation fails', async () => {
