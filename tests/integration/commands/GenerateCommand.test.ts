@@ -108,4 +108,19 @@ describe('GenerateCommand', () => {
     expect(exit).not.toHaveBeenCalled();
     expect(logger.error).not.toHaveBeenCalled();
   });
+
+  it('keeps the CLI progress messages in order around approval and saving', async () => {
+    await command.execute('Data engineer', 'en');
+
+    const messages = logger.log.mock.calls.map(([message]) => String(message));
+    expect(messages).toEqual([
+      expect.stringContaining('🎯 Vacancy: Data engineer'),
+      '🌐 Language: English',
+      '\n📝 Generating CV...',
+      expect.stringContaining('🤖 Generating CV using'),
+      '✅ CV generated successfully',
+      '📄 Generating PDF...',
+      expect.stringMatching(/^✅ PDF saved to: .*ada-cv\.pdf$/),
+    ]);
+  });
 });
