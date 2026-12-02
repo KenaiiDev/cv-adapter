@@ -11,15 +11,16 @@ import { createMockProfile } from '../../../helpers/mockData.ts';
 
 const providers: Array<{
   name: string;
+  label: string;
   envVar: string;
   defaultModel: string;
   create: (config?: AIProviderConfig) => BaseAIProvider;
 }> = [
-  { name: 'GroqAI', envVar: 'GROQ_MODEL', defaultModel: 'openai/gpt-oss-120b', create: config => new GroqAI(config) },
-  { name: 'GeminiAI', envVar: 'GEMINI_MODEL', defaultModel: 'gemini-3.8-flash', create: config => new GeminiAI(config) },
-  { name: 'OpenAIProvider', envVar: 'OPENAI_MODEL', defaultModel: 'gpt-6-luna', create: config => new OpenAIProvider(config) },
-  { name: 'AnthropicAI', envVar: 'ANTHROPIC_MODEL', defaultModel: 'claude-haiku-5-5', create: config => new AnthropicAI(config) },
-  { name: 'OllamaAI', envVar: 'OLLAMA_MODEL', defaultModel: 'llama3.2', create: config => new OllamaAI(config) },
+  { name: 'GroqAI', label: 'Groq', envVar: 'GROQ_MODEL', defaultModel: 'openai/gpt-oss-120b', create: config => new GroqAI(config) },
+  { name: 'GeminiAI', label: 'Gemini', envVar: 'GEMINI_MODEL', defaultModel: 'gemini-3.8-flash', create: config => new GeminiAI(config) },
+  { name: 'OpenAIProvider', label: 'OpenAI', envVar: 'OPENAI_MODEL', defaultModel: 'gpt-6-luna', create: config => new OpenAIProvider(config) },
+  { name: 'AnthropicAI', label: 'Anthropic', envVar: 'ANTHROPIC_MODEL', defaultModel: 'claude-haiku-5-5', create: config => new AnthropicAI(config) },
+  { name: 'OllamaAI', label: 'Ollama', envVar: 'OLLAMA_MODEL', defaultModel: 'llama3.2', create: config => new OllamaAI(config) },
 ];
 
 const validAIResponse = JSON.stringify({
@@ -34,6 +35,21 @@ function stubFetch(body: unknown) {
   );
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
+}
+
+function stubFetchResponse(body: string, status: number) {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(body, { status }));
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+function completionBody(content: string) {
+  return {
+    choices: [{ message: { content } }],
+    content: [{ type: 'text', text: content }],
+    candidates: [{ content: { parts: [{ text: content }] } }],
+    message: { content },
+  };
 }
 
 function sentBody(fetchMock: ReturnType<typeof vi.fn>): Record<string, unknown> {
@@ -150,5 +166,55 @@ describe('AI provider requests', () => {
     await new GeminiAI({ apiKey: 'test-key', model: 'gemini-3.6-flash' }).generateCV(createMockProfile(), 'Vacancy', 'en');
 
     expect(String(fetchMock.mock.calls[0][0])).toContain('/models/gemini-3.6-flash:generateContent');
+  });
+});
+
+describe('AI provider error handling', () => {
+  it.each(providers)('$name reports API errors with the provider name, status and response detail', async ({ label, create }) => {
+    stubFetchResponse('{"error":"upstream exploded"}', 400);
+
+    await expect(create({ apiKey: 'test-key' }).generateCV(createMockProfile(), 'Vacancy', 'en')).rejects.toMatchObject({
+      message: `${label} API error: 400 - {"error":"upstream exploded"}`,
+      code: 'AI_ERROR',
+    });
+  });
+
+  it.each(providers.filter(provider => provider.name !== 'OllamaAI'))(
+    '$name suggests checking the API key when the API rejects the request',
+    async ({ create }) => {
+      stubFetchResponse('unauthorized', 401);
+
+      await expect(create({ apiKey: 'test-key' }).generateCV(createMockProfile(), 'Vacancy', 'en')).rejects.toMatchObject({
+        suggestion: 'Check your AI_API_KEY and try again',
+      });
+    },
+  );
+
+  it('OllamaAI suggests starting Ollama when the API rejects the request', async () => {
+    stubFetchResponse('not found', 404);
+
+    await expect(new OllamaAI().generateCV(createMockProfile(), 'Vacancy', 'en')).rejects.toMatchObject({
+      suggestion: 'Make sure Ollama is running locally (ollama serve)',
+    });
+  });
+
+  it.each(providers)('$name reports a response that is not JSON with the provider name', async ({ label, create }) => {
+    stubFetch(completionBody('not json at all'));
+
+    await expect(create({ apiKey: 'test-key' }).generateCV(createMockProfile(), 'Vacancy', 'en')).rejects.toMatchObject({
+      message: `Failed to parse ${label} response as JSON`,
+      code: 'AI_ERROR',
+      suggestion: 'The AI returned an invalid format. Try regenerating.',
+    });
+  });
+
+  it('GeminiAI sends the API key in a header instead of the URL', async () => {
+    const fetchMock = stubFetch(completionBody(validAIResponse));
+
+    await new GeminiAI({ apiKey: 'secret-key' }).generateCV(createMockProfile(), 'Vacancy', 'en');
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).not.toContain('secret-key');
+    expect(init.headers).toMatchObject({ 'x-goog-api-key': 'secret-key' });
   });
 });

@@ -6,16 +6,77 @@ import { CVDataSchema, formatZodError, type AIResponse } from './schemas.js';
 import { DomainError } from '../../domain/errors/DomainError.js';
 
 const MAX_ATTEMPTS = 2;
+const MAX_ERROR_DETAIL_LENGTH = 300;
+const promptBuilder = new PromptBuilder();
+
+export interface JSONRequest {
+  headers?: Record<string, string>;
+  body: unknown;
+}
 
 export abstract class BaseAIProvider implements IAIProvider {
   abstract getProviderName(): string;
   abstract getModel(): string;
   abstract getEndpoint(): string;
-  protected abstract buildPrompt(profile: Profile, vacancy: string, language: Language, options: PromptOptions): string;
-  protected abstract parseResponse(content: string): unknown;
+  protected abstract callAPI(prompt: string): Promise<string>;
+
+  /** Human-readable provider name used in error messages. */
+  protected getDisplayName(): string {
+    return this.getProviderName();
+  }
+
+  protected getErrorSuggestion(): string {
+    return 'Check your AI_API_KEY and try again';
+  }
+
+  protected buildPrompt(profile: Profile, vacancy: string, language: Language, options: PromptOptions): string {
+    return promptBuilder.build(profile, vacancy, language, options);
+  }
+
+  protected parseResponse(content: string): unknown {
+    try {
+      const cleaned = content.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+      return JSON.parse(cleaned);
+    } catch {
+      throw new DomainError(
+        `Failed to parse ${this.getDisplayName()} response as JSON`,
+        'AI_ERROR',
+        'The AI returned an invalid format. Try regenerating.'
+      );
+    }
+  }
+
+  protected requireAPIKey(apiKey: string | undefined): string {
+    if (!apiKey) {
+      throw new DomainError(
+        `${this.getDisplayName()} API key not configured`,
+        'AI_ERROR',
+        'Set AI_API_KEY in your .env file'
+      );
+    }
+    return apiKey;
+  }
+
+  protected async postJSON<T>(url: string, request: JSONRequest): Promise<T> {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...request.headers },
+      body: JSON.stringify(request.body),
+    });
+
+    if (!response.ok) {
+      const detail = (await response.text()).trim().slice(0, MAX_ERROR_DETAIL_LENGTH);
+      throw new DomainError(
+        `${this.getDisplayName()} API error: ${response.status}${detail ? ` - ${detail}` : ''}`,
+        'AI_ERROR',
+        this.getErrorSuggestion()
+      );
+    }
+
+    return (await response.json()) as T;
+  }
 
   async generateCV(profile: Profile, vacancy: string, language: Language): Promise<CVData> {
-    const promptBuilder = new PromptBuilder();
     let lastError: string | undefined;
 
     for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
@@ -126,6 +187,4 @@ export abstract class BaseAIProvider implements IAIProvider {
 
     return undefined;
   }
-
-  protected abstract callAPI(prompt: string): Promise<string>;
 }
