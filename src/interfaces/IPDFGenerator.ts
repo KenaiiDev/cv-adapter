@@ -1,6 +1,3 @@
-import type { CVData } from '../domain/entities/CVData.js';
-import type { Language } from './IAIProvider.js';
+import type { CVDocumentGenerator } from './CVDocumentGenerator.js';
 
-export interface IPDFGenerator {
-  generate(cvData: CVData, language: Language): Promise<Buffer>;
-}
+export type IPDFGenerator = CVDocumentGenerator;

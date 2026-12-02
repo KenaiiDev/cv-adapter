@@ -9,8 +9,8 @@ export class ReadlineGeneratePrompts implements GeneratePrompts {
   }
 
   async requestFilename(): Promise<string> {
-    const answer = await this.ask('\n📁 Enter filename for PDF (without extension): ');
-    const filename = answer.trim().replace(/\.pdf$/i, '');
+    const answer = await this.ask('\n📁 Enter filename (without extension): ');
+    const filename = answer.trim().replace(/\.(pdf|md)$/i, '');
     return filename || DEFAULT_CV_FILENAME;
   }
 
