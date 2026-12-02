@@ -73,6 +73,18 @@ Inglés (Intermedio)
 
       await expect(parser.parse('/locked.pdf')).rejects.toThrow();
     });
+
+    it('reports unreadable PDFs in English', async () => {
+      vi.mocked(fs.readFileSync).mockImplementation(() => {
+        throw new Error('Permission denied');
+      });
+
+      await expect(parser.parse('/locked.pdf')).rejects.toMatchObject({
+        message: 'Could not read the PDF',
+        code: 'PARSE_ERROR',
+        suggestion: 'Make sure the PDF has selectable text (not a scanned image)',
+      });
+    });
   });
 
   describe('toProfile', () => {

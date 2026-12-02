@@ -12,9 +12,9 @@ export class PDFParser implements IParser {
       return data.text;
     } catch (error) {
       throw new DomainError(
-        'No se pudo leer el PDF',
+        'Could not read the PDF',
         'PARSE_ERROR',
-        'Verificá que el PDF tenga texto seleccionable (no es una imagen)'
+        'Make sure the PDF has selectable text (not a scanned image)'
       );
     }
   }
