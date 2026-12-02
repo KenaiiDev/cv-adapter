@@ -63,8 +63,7 @@ export abstract class BaseAIProvider implements IAIProvider {
 
   protected parseResponse(content: string): unknown {
     try {
-      const cleaned = content.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-      return JSON.parse(cleaned);
+      return JSON.parse(content.trim());
     } catch {
       throw new DomainError(
         `Failed to parse ${this.getDisplayName()} response as JSON`,

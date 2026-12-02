@@ -9,7 +9,7 @@ TypeScript CLI that generates CVs tailored to job openings using AI. Direct PDF 
 
 ## Features
 
-- **Multi-provider AI**: Groq, Gemini, OpenAI, Anthropic, Ollama
+- **Multi-provider AI**: Groq, Gemini, OpenAI, Anthropic, Ollama, using each provider's JSON or structured output mode
 - **Relevant skills first**: the AI selects and orders the skills from your profile that best match the vacancy, without inventing new ones
 - **Direct PDF generation with pdfmake** — no Chromium or external dependencies required
 - **Bilingual**: Spanish / English

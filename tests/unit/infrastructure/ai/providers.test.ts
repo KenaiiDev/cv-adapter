@@ -218,3 +218,89 @@ describe('AI provider error handling', () => {
     expect(init.headers).toMatchObject({ 'x-goog-api-key': 'secret-key' });
   });
 });
+
+describe('AI provider structured output', () => {
+  const expectedSchema = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['summary', 'experience', 'skills'],
+    properties: {
+      summary: { type: 'string' },
+      experience: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['profile_index', 'description'],
+          properties: {
+            profile_index: { type: 'integer' },
+            description: { type: 'string' },
+          },
+        },
+      },
+      skills: {
+        type: 'array',
+        items: {
+          type: 'object',
+          additionalProperties: false,
+          required: ['category_index', 'item_indexes'],
+          properties: {
+            category_index: { type: 'integer' },
+            item_indexes: { type: 'array', items: { type: 'integer' } },
+          },
+        },
+      },
+    },
+  };
+
+  it('OpenAIProvider requests a strict JSON schema response', async () => {
+    const fetchMock = stubFetch(completionBody(validAIResponse));
+
+    await new OpenAIProvider({ apiKey: 'test-key' }).generateCV(createMockProfile(), 'Vacancy', 'en');
+
+    expect(sentBody(fetchMock).response_format).toEqual({
+      type: 'json_schema',
+      json_schema: { name: 'tailored_cv', strict: true, schema: expectedSchema },
+    });
+  });
+
+  it('GroqAI requests JSON object mode, which every Groq model supports', async () => {
+    const fetchMock = stubFetch(completionBody(validAIResponse));
+
+    await new GroqAI({ apiKey: 'test-key' }).generateCV(createMockProfile(), 'Vacancy', 'en');
+
+    expect(sentBody(fetchMock).response_format).toEqual({ type: 'json_object' });
+  });
+
+  it('AnthropicAI requests a JSON schema output format', async () => {
+    const fetchMock = stubFetch(completionBody(validAIResponse));
+
+    await new AnthropicAI({ apiKey: 'test-key' }).generateCV(createMockProfile(), 'Vacancy', 'en');
+
+    expect(sentBody(fetchMock).output_config).toEqual({ format: { type: 'json_schema', schema: expectedSchema } });
+  });
+
+  it('OllamaAI constrains the response with the JSON schema', async () => {
+    const fetchMock = stubFetch(completionBody(validAIResponse));
+
+    await new OllamaAI().generateCV(createMockProfile(), 'Vacancy', 'en');
+
+    expect(sentBody(fetchMock).format).toEqual(expectedSchema);
+  });
+
+  it('GeminiAI requests a JSON response', async () => {
+    const fetchMock = stubFetch(completionBody(validAIResponse));
+
+    await new GeminiAI({ apiKey: 'test-key' }).generateCV(createMockProfile(), 'Vacancy', 'en');
+
+    expect(sentBody(fetchMock)).toMatchObject({ generationConfig: { responseMimeType: 'application/json' } });
+  });
+
+  it.each(providers)('$name no longer strips markdown code fences from the response', async ({ label, create }) => {
+    stubFetch(completionBody('```json\n' + validAIResponse + '\n```'));
+
+    await expect(create({ apiKey: 'test-key' }).generateCV(createMockProfile(), 'Vacancy', 'en')).rejects.toMatchObject({
+      message: `Failed to parse ${label} response as JSON`,
+    });
+  });
+});

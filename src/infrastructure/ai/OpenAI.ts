@@ -1,4 +1,5 @@
 import { OpenAICompatibleProvider } from './OpenAICompatibleProvider.js';
+import { AI_RESPONSE_JSON_SCHEMA } from './schemas.js';
 
 export class OpenAIProvider extends OpenAICompatibleProvider {
   getProviderName(): string {
@@ -18,6 +19,12 @@ export class OpenAIProvider extends OpenAICompatibleProvider {
   }
 
   protected getRequestOptions(): Record<string, unknown> {
-    return { max_completion_tokens: 16000 };
+    return {
+      max_completion_tokens: 16000,
+      response_format: {
+        type: 'json_schema',
+        json_schema: { name: 'tailored_cv', strict: true, schema: AI_RESPONSE_JSON_SCHEMA },
+      },
+    };
   }
 }
