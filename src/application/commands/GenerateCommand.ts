@@ -9,6 +9,7 @@ import type { IPDFGenerator } from '../../interfaces/IPDFGenerator.js';
 import type { GeneratedCVReview } from '../../interfaces/GeneratedCVReview.js';
 import { DEFAULT_CV_FILENAME, type GeneratePrompts } from '../../interfaces/GeneratePrompts.js';
 import { AutoApproveCVReview } from '../services/AutoApproveCVReview.js';
+import { sanitizeFilename } from '../services/SanitizeFilename.js';
 import type { FileWriter } from '../../interfaces/FileWriter.js';
 
 export interface GenerateOptions {
@@ -71,7 +72,7 @@ export class GenerateCommand {
       return;
     }
 
-    const filename = interactive ? await this.prompts.requestFilename() : DEFAULT_CV_FILENAME;
+    const filename = sanitizeFilename(interactive ? await this.prompts.requestFilename() : DEFAULT_CV_FILENAME);
     const outputPath = path.resolve(process.cwd(), `${filename}.pdf`);
     await this.fileWriter.write(outputPath, result.pdf);
 

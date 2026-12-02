@@ -110,7 +110,7 @@ The command:
 5. Prompts for the output file name
 6. Generates the PDF directly and saves it in the current directory
 
-Example output: `cv-senior-python.pdf` in your working directory.
+Example output: `cv-senior-python.pdf` in your working directory. The filename is sanitized: path separators, `..` and invalid characters are removed, so the PDF is always written to the working directory.
 
 Without a TTY (scripts, CI), generation is refused unless `--yes` approves it explicitly. `--lang` is then required, and the PDF is saved as `CV-generated.pdf`:
 
