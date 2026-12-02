@@ -26,26 +26,17 @@ export class ShowProfileCommand {
   }
 
   async execute(): Promise<void> {
-    try {
-      const profile = await this.repository.load();
-      if (!profile) {
-        throw new DomainError(
-          'No profile found. Run "cv init --pdf <path>" first.',
-          'PROFILE_NOT_FOUND',
-          'Run: cv init --pdf ~/path/to/your/cv.pdf'
-        );
-      }
-
-      this.logger.log('\n📋 Current Profile:\n');
-      this.logger.log(JSON.stringify(profile, null, 2));
-    } catch (error) {
-      if (error instanceof DomainError) {
-        this.logger.error(error.toString());
-      } else {
-        this.logger.error('❌ Unexpected error:', error);
-      }
-      process.exit(1);
+    const profile = await this.repository.load();
+    if (!profile) {
+      throw new DomainError(
+        'No profile found. Run "cv init --pdf <path>" first.',
+        'PROFILE_NOT_FOUND',
+        'Run: cv init --pdf ~/path/to/your/cv.pdf'
+      );
     }
+
+    this.logger.log('\n📋 Current Profile:\n');
+    this.logger.log(JSON.stringify(profile, null, 2));
   }
 }
 
@@ -97,10 +88,6 @@ export class EditProfileCommand {
       }
       await this.repository.replace(candidate);
       this.logger.log('\n✅ Profile updated successfully!');
-    } catch (error) {
-      if (error instanceof DomainError) this.logger.error(error.toString());
-      else this.logger.error('❌ Unexpected error:', error);
-      throw error;
     } finally {
       if (stagingDirectory) await rm(stagingDirectory, { recursive: true, force: true });
     }

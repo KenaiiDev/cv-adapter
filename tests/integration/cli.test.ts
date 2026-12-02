@@ -100,4 +100,18 @@ describe('CLI process boundary', () => {
       await rm(home, { recursive: true, force: true });
     }
   });
+
+  it('reports a command failure once and exits with code 1', async () => {
+    const home = await mkdtemp(path.join(tmpdir(), 'cv-adapter-cli-home-'));
+
+    try {
+      const failure = await runCli(['profile', '--show'], { ...process.env, HOME: home })
+        .then(() => undefined, (error: { code: number; stderr: string }) => error);
+
+      expect(failure?.code).toBe(1);
+      expect(failure?.stderr.match(/Code: PROFILE_NOT_FOUND/g)).toHaveLength(1);
+    } finally {
+      await rm(home, { recursive: true, force: true });
+    }
+  });
 });

@@ -36,51 +36,42 @@ export class UpdateCommand {
     lang: 'es' | 'en' = 'es',
     options: UpdateOptions = {},
   ): Promise<void> {
-    try {
-      const exists = await this.repository.exists();
-      if (!exists) {
-        this.logger.log('⚠️  No profile found. Running init instead...');
-        const profile = await this.parseProfile.fromPDF(pdfPath, lang);
-        await this.repository.save(profile);
-        this.logger.log(`\n✅ Profile created successfully!`);
+    const exists = await this.repository.exists();
+    if (!exists) {
+      this.logger.log('⚠️  No profile found. Running init instead...');
+      const profile = await this.parseProfile.fromPDF(pdfPath, lang);
+      await this.repository.save(profile);
+      this.logger.log(`\n✅ Profile created successfully!`);
+      return;
+    }
+
+    const storedProfile = await this.repository.load();
+    if (!storedProfile) {
+      throw new DomainError('Stored profile could not be loaded', 'PROFILE_NOT_FOUND');
+    }
+
+    this.logger.log(`📄 Parsing updated PDF: ${pdfPath}`);
+    const profile = await this.parseProfile.fromPDF(pdfPath, lang);
+    this.logger.log(formatProfileDiff(createProfileDiff(storedProfile, profile)));
+
+    if (!options.yes) {
+      if (!this.confirmation.isInteractive()) {
+        throw new DomainError(
+          'Profile update requires confirmation in a non-interactive session',
+          'UPDATE_CONFIRMATION_REQUIRED',
+          'Run the update again with --yes to approve replacement',
+        );
+      }
+
+      const confirmed = await this.confirmation.confirm('Replace the current profile?');
+      if (!confirmed) {
+        this.logger.log('Profile update cancelled.');
         return;
       }
-
-      const storedProfile = await this.repository.load();
-      if (!storedProfile) {
-        throw new DomainError('Stored profile could not be loaded', 'PROFILE_NOT_FOUND');
-      }
-
-      this.logger.log(`📄 Parsing updated PDF: ${pdfPath}`);
-      const profile = await this.parseProfile.fromPDF(pdfPath, lang);
-      this.logger.log(formatProfileDiff(createProfileDiff(storedProfile, profile)));
-
-      if (!options.yes) {
-        if (!this.confirmation.isInteractive()) {
-          throw new DomainError(
-            'Profile update requires confirmation in a non-interactive session',
-            'UPDATE_CONFIRMATION_REQUIRED',
-            'Run the update again with --yes to approve replacement',
-          );
-        }
-
-        const confirmed = await this.confirmation.confirm('Replace the current profile?');
-        if (!confirmed) {
-          this.logger.log('Profile update cancelled.');
-          return;
-        }
-      }
-
-      await this.repository.replace(profile);
-      this.logger.log(`\n✅ Profile updated successfully!`);
-    } catch (error) {
-      if (error instanceof DomainError) {
-        this.logger.error(error.toString());
-      } else {
-        this.logger.error('❌ Unexpected error:', error);
-      }
-      process.exit(1);
     }
+
+    await this.repository.replace(profile);
+    this.logger.log(`\n✅ Profile updated successfully!`);
   }
 }
 
