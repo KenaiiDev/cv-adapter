@@ -95,8 +95,9 @@ program
   .description('Generate a tailored CV for a job vacancy')
   .argument('<vacancy>', 'Job vacancy description')
   .option('--lang <es|en>', 'Language for the output CV')
+  .option('--yes', 'Approve the generated CV without interactive review')
   .action(async (vacancy, opts) => {
-    await generateCommand.execute(vacancy, opts.lang);
+    await generateCommand.execute(vacancy, opts.lang, { yes: opts.yes });
   });
 
 program
