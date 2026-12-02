@@ -1,5 +1,5 @@
 import type { AIProviderConfig } from '../config/AppConfig.js';
-import { BaseAIProvider } from './base.js';
+import { BaseAIProvider, type RequestPolicy } from './base.js';
 
 interface GeminiResponse {
   candidates?: Array<{
@@ -10,8 +10,8 @@ interface GeminiResponse {
 }
 
 export class GeminiAI extends BaseAIProvider {
-  constructor(private readonly config: AIProviderConfig = {}) {
-    super();
+  constructor(private readonly config: AIProviderConfig = {}, requestPolicy: Partial<RequestPolicy> = {}) {
+    super(requestPolicy);
   }
 
   getProviderName(): string {

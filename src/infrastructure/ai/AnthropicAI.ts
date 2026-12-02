@@ -1,13 +1,13 @@
 import type { AIProviderConfig } from '../config/AppConfig.js';
-import { BaseAIProvider } from './base.js';
+import { BaseAIProvider, type RequestPolicy } from './base.js';
 
 interface AnthropicResponse {
   content?: Array<{ type: string; text?: string }>;
 }
 
 export class AnthropicAI extends BaseAIProvider {
-  constructor(private readonly config: AIProviderConfig = {}) {
-    super();
+  constructor(private readonly config: AIProviderConfig = {}, requestPolicy: Partial<RequestPolicy> = {}) {
+    super(requestPolicy);
   }
 
   getProviderName(): string {

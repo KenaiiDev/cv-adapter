@@ -1,5 +1,5 @@
 import type { AIProviderConfig } from '../config/AppConfig.js';
-import { BaseAIProvider } from './base.js';
+import { BaseAIProvider, type RequestPolicy } from './base.js';
 
 interface ChatCompletionResponse {
   choices?: Array<{ message?: { content?: string | null } }>;
@@ -11,8 +11,8 @@ interface ChatCompletionResponse {
  * provider-specific request options.
  */
 export abstract class OpenAICompatibleProvider extends BaseAIProvider {
-  constructor(protected readonly config: AIProviderConfig = {}) {
-    super();
+  constructor(protected readonly config: AIProviderConfig = {}, requestPolicy: Partial<RequestPolicy> = {}) {
+    super(requestPolicy);
   }
 
   protected abstract getDefaultModel(): string;
