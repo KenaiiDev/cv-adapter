@@ -201,6 +201,7 @@ cv-adapter/
 │   ├── infrastructure/               # Adapters
 │   │   ├── ai/                       # Providers + base
 │   │   │   ├── base.ts               # BaseAIProvider
+│   │   │   ├── OpenAICompatibleProvider.ts # Shared Chat Completions client (Groq, OpenAI)
 │   │   │   ├── GroqAI.ts
 │   │   │   ├── GeminiAI.ts
 │   │   │   ├── OpenAI.ts
