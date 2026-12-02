@@ -47,6 +47,27 @@ describe('CLI process boundary', () => {
     });
   });
 
+  it('documents reading the vacancy from a file', async () => {
+    const result = await runCli(['generate', '--help']);
+
+    expect(result.stdout).toContain('--file <path>');
+    expect(result.stdout).toContain('[vacancy]');
+  });
+
+  it('rejects generate without a vacancy before loading the profile', async () => {
+    await expect(runCli(['generate', '--yes', '--lang', 'en'])).rejects.toMatchObject({
+      code: 1,
+      stderr: expect.stringContaining('GENERATE_VACANCY_REQUIRED'),
+    });
+  });
+
+  it('rejects generate with a vacancy file that does not exist', async () => {
+    await expect(runCli(['generate', '--file', 'does-not-exist.txt', '--yes', '--lang', 'en'])).rejects.toMatchObject({
+      code: 1,
+      stderr: expect.stringContaining('Could not read the vacancy file: does-not-exist.txt'),
+    });
+  });
+
   it('rejects init without the required PDF option', async () => {
     await expect(runCli(['init'])).rejects.toMatchObject({
       code: 1,

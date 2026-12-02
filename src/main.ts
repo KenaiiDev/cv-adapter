@@ -11,6 +11,7 @@ import { showProfileCommand, editProfileCommand } from './application/commands/P
 import { createAIProvider } from './infrastructure/ai/createAIProvider.js';
 import { loadConfig } from './infrastructure/config/AppConfig.js';
 import { InquirerGeneratedCVReview } from './infrastructure/confirmation/InquirerGeneratedCVReview.js';
+import { NodeFileReader } from './infrastructure/files/NodeFileReader.js';
 import { NodeFileWriter } from './infrastructure/files/NodeFileWriter.js';
 import { PDFGenerator } from './infrastructure/pdf/PDFGenerator.js';
 import { ReadlineGeneratePrompts } from './infrastructure/prompts/ReadlineGeneratePrompts.js';
@@ -18,6 +19,7 @@ import { JSONProfileRepository } from './infrastructure/repositories/JSONProfile
 import type { IAIProvider } from './interfaces/IAIProvider.js';
 import { defaultLogger } from './interfaces/Logger.js';
 import { reportCommandError } from './application/services/ReportCommandError.js';
+import { resolveVacancy } from './application/services/ResolveVacancy.js';
 
 const logger = defaultLogger;
 
@@ -67,10 +69,12 @@ program
 program
   .command('generate')
   .description('Generate a tailored CV for a job vacancy')
-  .argument('<vacancy>', 'Job vacancy description')
+  .argument('[vacancy]', 'Job vacancy description (or use --file)')
+  .option('--file <path>', 'Read the job vacancy description from a file')
   .option('--lang <es|en>', 'Language for the output CV')
   .option('--yes', 'Approve the generated CV without interactive review')
-  .action(async (vacancy, opts) => {
+  .action(async (vacancyArgument: string | undefined, opts) => {
+    const vacancy = await resolveVacancy({ argument: vacancyArgument, file: opts.file }, new NodeFileReader());
     await generateCommand.execute(vacancy, opts.lang, { yes: opts.yes });
   });
 
