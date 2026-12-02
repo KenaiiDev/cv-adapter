@@ -25,6 +25,13 @@ export function formatCVPreview(cvData: CVData): string {
     previewSection('Languages', cvData.languages.map((language) => (
       language.level ? `${language.language} (${language.level})` : language.language
     ))),
+    cvData.match
+      ? [
+        'Vacancy match',
+        `Score: ${cvData.match.score}/100`,
+        `Missing keywords: ${cvData.match.missing_keywords.join(', ') || 'none'}`,
+      ]
+      : [],
   ];
 
   return sections

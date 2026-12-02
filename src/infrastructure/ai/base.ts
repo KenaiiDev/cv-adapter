@@ -216,6 +216,7 @@ export abstract class BaseAIProvider implements IAIProvider {
         };
       }),
       languages: profile.languages,
+      ...(cvData.match && { match: cvData.match }),
       generated_at: new Date().toISOString(),
     };
   }

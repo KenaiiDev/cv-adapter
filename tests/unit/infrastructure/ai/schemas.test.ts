@@ -32,6 +32,39 @@ describe('CVDataSchema', () => {
     });
   });
 
+  it('should accept an optional vacancy match analysis', () => {
+    const result = CVDataSchema.safeParse({
+      summary: 'Tailored summary',
+      experience: [],
+      skills: [],
+      match: { score: 78, missing_keywords: ['Kubernetes', 'Go'] },
+    });
+
+    expect(result).toMatchObject({ success: true, data: { match: { score: 78, missing_keywords: ['Kubernetes', 'Go'] } } });
+  });
+
+  it.each([-1, 101, 50.5])('should reject a match score of %s', score => {
+    const result = CVDataSchema.safeParse({
+      summary: 'Tailored summary',
+      experience: [],
+      skills: [],
+      match: { score, missing_keywords: [] },
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it('should reject blank missing keywords', () => {
+    const result = CVDataSchema.safeParse({
+      summary: 'Tailored summary',
+      experience: [],
+      skills: [],
+      match: { score: 50, missing_keywords: [' '] },
+    });
+
+    expect(result.success).toBe(false);
+  });
+
   it('should reject a response missing the summary', () => {
     const result = CVDataSchema.safeParse({ experience: [] });
 

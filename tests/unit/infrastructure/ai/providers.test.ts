@@ -223,7 +223,7 @@ describe('AI provider structured output', () => {
   const expectedSchema = {
     type: 'object',
     additionalProperties: false,
-    required: ['summary', 'experience', 'skills'],
+    required: ['summary', 'experience', 'skills', 'match'],
     properties: {
       summary: { type: 'string' },
       experience: {
@@ -248,6 +248,15 @@ describe('AI provider structured output', () => {
             category_index: { type: 'integer' },
             item_indexes: { type: 'array', items: { type: 'integer' } },
           },
+        },
+      },
+      match: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['score', 'missing_keywords'],
+        properties: {
+          score: { type: 'integer' },
+          missing_keywords: { type: 'array', items: { type: 'string' } },
         },
       },
     },
