@@ -4,10 +4,12 @@ import type { IAIProvider, Language } from '../../../../src/interfaces/IAIProvid
 import type { Profile } from '../../../../src/domain/entities/Profile.ts';
 import type { CVData } from '../../../../src/domain/entities/CVData.ts';
 import { GenerateCV } from '../../../../src/application/services/GenerateCV.ts';
+import type { Logger } from '../../../../src/interfaces/Logger.ts';
 
 describe('GenerateCV', () => {
   let mockAIProvider: MockProxy<IAIProvider>;
   let generateCV: GenerateCV;
+  let logger: MockProxy<Logger>;
 
   const mockProfile: Profile = {
     name: 'John Doe',
@@ -39,10 +41,21 @@ describe('GenerateCV', () => {
   beforeEach(() => {
     mockAIProvider = mock<IAIProvider>();
     mockAIProvider.getProviderName.mockReturnValue('groq');
-    generateCV = new GenerateCV(mockAIProvider);
+    logger = mock<Logger>();
+    generateCV = new GenerateCV(mockAIProvider, logger);
   });
 
   describe('execute', () => {
+    it('should report progress through the injected logger, never stdout', async () => {
+      mockAIProvider.generateCV.mockResolvedValue(mockCVData);
+      const stdout = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+
+      await generateCV.execute(mockProfile, 'vacancy', 'en');
+
+      expect(logger.log).toHaveBeenCalledWith('🤖 Generating CV using groq...');
+      expect(stdout).not.toHaveBeenCalled();
+    });
+
     it('should call AI provider with correct profile and vacancy', async () => {
       mockAIProvider.generateCV.mockResolvedValue(mockCVData);
 
@@ -120,20 +133,6 @@ describe('GenerateCV', () => {
       expect(result).toHaveProperty('skills');
       expect(result).toHaveProperty('languages');
       expect(result).toHaveProperty('generated_at');
-    });
-  });
-
-  describe('provider name', () => {
-    it('should log the provider name being used', async () => {
-      mockAIProvider.generateCV.mockResolvedValue(mockCVData);
-
-      const consoleSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
-
-      await generateCV.execute(mockProfile, ' vacancy ', 'en');
-
-      expect(consoleSpy).toHaveBeenCalledWith(expect.stringContaining('groq'));
-
-      consoleSpy.mockRestore();
     });
   });
 });

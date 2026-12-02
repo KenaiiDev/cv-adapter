@@ -39,7 +39,7 @@ export class GenerateCommand {
 
       const lang: Language = language || await this.prompts.requestLanguage();
       const aiProvider = this.aiProviderFactory();
-      const generateCV = new GenerateCV(aiProvider);
+      const generateCV = new GenerateCV(aiProvider, this.logger);
 
       this.logger.log(`\n🎯 Vacancy: ${vacancy.substring(0, 80)}...`);
       this.logger.log(`🌐 Language: ${lang === 'es' ? 'Spanish' : 'English'}`);

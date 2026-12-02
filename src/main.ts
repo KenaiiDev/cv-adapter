@@ -20,6 +20,9 @@ import { PDFGenerator } from './infrastructure/pdf/PDFGenerator.js';
 import { ReadlineGeneratePrompts } from './infrastructure/prompts/ReadlineGeneratePrompts.js';
 import { JSONProfileRepository } from './infrastructure/repositories/JSONProfileRepository.js';
 import type { IAIProvider } from './interfaces/IAIProvider.js';
+import { defaultLogger } from './interfaces/Logger.js';
+
+const logger = defaultLogger;
 
 dotenv.config();
 
@@ -116,9 +119,9 @@ program
   .alias('i')
   .description('Run in interactive mode')
   .action(async () => {
-    console.log('\n╔═══════════════════════════════════════╗');
-    console.log('║           CV ADAPTER                   ║');
-    console.log('╚═══════════════════════════════════════╝\n');
+    logger.log('\n╔═══════════════════════════════════════╗');
+    logger.log('║           CV ADAPTER                   ║');
+    logger.log('╚═══════════════════════════════════════╝\n');
 
     const { option } = await inquirer.prompt([
       {
@@ -165,7 +168,7 @@ program
         await editProfileCommand.execute();
         break;
       case 'Exit':
-        console.log('👋 Goodbye!');
+        logger.log('👋 Goodbye!');
         break;
     }
   });
