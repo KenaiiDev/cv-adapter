@@ -283,7 +283,8 @@ Run `pnpm build` before `pnpm link --global`. Release `.tgz` files already conta
 - Verify that `AI_API_KEY` is correctly configured in `.env`
 - Confirm that `ACTIVE_PROVIDER` is one of: `groq`, `gemini`, `openai`, `anthropic`, `ollama`
 - For Ollama, make sure `ollama serve` is running on the default port
-- If the provider returns 429/500 errors, try `groq` (free and fast) or adjust the model through `*_MODEL`
+- 429 and 5xx responses are retried automatically (up to 3 attempts with exponential backoff, honoring `Retry-After`). If they persist, try `groq` (free and fast) or adjust the model through `*_MODEL`
+- Each request times out after 120 seconds; if it keeps timing out, configure a faster model through `*_MODEL`
 
 **PDF parsing fails**
 

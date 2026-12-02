@@ -1,13 +1,13 @@
 import type { AIProviderConfig } from '../config/AppConfig.js';
-import { BaseAIProvider } from './base.js';
+import { BaseAIProvider, type RequestPolicy } from './base.js';
 
 interface OllamaChatResponse {
   message?: { content?: string };
 }
 
 export class OllamaAI extends BaseAIProvider {
-  constructor(private readonly config: AIProviderConfig = {}) {
-    super();
+  constructor(private readonly config: AIProviderConfig = {}, requestPolicy: Partial<RequestPolicy> = {}) {
+    super(requestPolicy);
   }
 
   getProviderName(): string {
@@ -20,6 +20,10 @@ export class OllamaAI extends BaseAIProvider {
 
   protected getErrorSuggestion(): string {
     return 'Make sure Ollama is running locally (ollama serve)';
+  }
+
+  protected getConnectionSuggestion(): string {
+    return this.getErrorSuggestion();
   }
 
   getModel(): string {
