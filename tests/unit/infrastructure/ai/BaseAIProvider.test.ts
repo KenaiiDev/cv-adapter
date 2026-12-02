@@ -6,10 +6,16 @@ import type { Language } from '../../../../src/interfaces/IAIProvider.ts';
 import { createMockProfile } from '../../../helpers/mockData.ts';
 import { DomainError } from '../../../../src/domain/errors/DomainError.ts';
 
+const ALL_PROFILE_SKILLS = [
+  { category_index: 0, item_indexes: [0, 1] },
+  { category_index: 1, item_indexes: [0, 1] },
+];
+
 function createAIResponse() {
   return {
     summary: 'Tailored summary from AI',
     experience: [{ profile_index: 0, description: 'Tailored first experience description' }],
+    skills: ALL_PROFILE_SKILLS,
   };
 }
 
@@ -107,7 +113,7 @@ describe('BaseAIProvider', () => {
           },
         ],
         education: [],
-        skills: [],
+        skills: ALL_PROFILE_SKILLS,
         languages: [],
       }]);
 
@@ -126,7 +132,11 @@ describe('BaseAIProvider', () => {
     });
 
     it('should preserve profile descriptions not tailored by AI', async () => {
-      const provider = new TestProvider(['raw'], [{ summary: 'Tailored summary from AI', experience: [] }]);
+      const provider = new TestProvider(['raw'], [{
+        summary: 'Tailored summary from AI',
+        experience: [],
+        skills: ALL_PROFILE_SKILLS,
+      }]);
 
       const result = await provider.generateCV(profile, 'vacancy', 'es');
 
@@ -138,16 +148,89 @@ describe('BaseAIProvider', () => {
       expect(provider.callAPICalls).toHaveLength(1);
     });
 
-    it('should ignore AI-invented skills and retain the canonical profile skills', async () => {
-      const provider = new TestProvider(['raw'], [{
-        summary: 'Tailored summary from AI',
-        experience: [],
-        skills: [{ category: 'Invented', items: ['Fabricated Skill'] }],
-      }]);
+    it('should reject AI-invented skills and retry with feedback', async () => {
+      const provider = new TestProvider(['raw1', 'raw2'], [
+        {
+          summary: 'Tailored summary from AI',
+          experience: [],
+          skills: [{ category: 'Invented', items: ['Fabricated Skill'] }],
+        },
+        createAIResponse(),
+      ]);
 
       const result = await provider.generateCV(profile, 'vacancy', 'es');
 
       expect(result.skills).toEqual(profile.skills);
+      expect(result.skills.flatMap(skill => skill.items)).not.toContain('Fabricated Skill');
+      expect(provider.callAPICalls).toHaveLength(2);
+      expect(provider.buildPromptCalls[1].previousError).toContain('path skills');
+    });
+
+    it('should build skills from the AI selection in the AI order', async () => {
+      const provider = new TestProvider(['raw'], [{
+        summary: 'Tailored summary from AI',
+        experience: [],
+        skills: [
+          { category_index: 1, item_indexes: [1] },
+          { category_index: 0, item_indexes: [1, 0] },
+        ],
+      }]);
+
+      const result = await provider.generateCV(profile, 'vacancy', 'es');
+
+      expect(result.skills).toEqual([
+        { category: 'Frameworks', items: ['Node.js'] },
+        { category: 'Languages', items: ['Python', 'TypeScript'] },
+      ]);
+      expect(provider.callAPICalls).toHaveLength(1);
+    });
+
+    it.each([
+      {
+        case: 'an unknown skill category',
+        skills: [{ category_index: 5, item_indexes: [0] }],
+        error: '- path skills: category_index 5 does not reference a profile skill category',
+      },
+      {
+        case: 'an unknown skill item',
+        skills: [{ category_index: 0, item_indexes: [0, 7] }],
+        error: '- path skills: item_indexes 7 does not reference a skill in category_index 0',
+      },
+      {
+        case: 'a duplicated skill category',
+        skills: [{ category_index: 0, item_indexes: [0] }, { category_index: 0, item_indexes: [1] }],
+        error: '- path skills: category_index 0 is referenced more than once',
+      },
+      {
+        case: 'a duplicated skill item',
+        skills: [{ category_index: 0, item_indexes: [1, 1] }],
+        error: '- path skills: item_indexes 1 is referenced more than once in category_index 0',
+      },
+      {
+        case: 'an empty skill selection for a profile with skills',
+        skills: [],
+        error: '- path skills: select at least one profile skill',
+      },
+    ])('should retry with feedback when the AI returns $case', async ({ skills, error }) => {
+      const provider = new TestProvider(['raw1', 'raw2'], [
+        { summary: 'Tailored summary from AI', experience: [], skills },
+        createAIResponse(),
+      ]);
+
+      const result = await provider.generateCV(profile, 'vacancy', 'es');
+
+      expect(result.skills).toEqual(profile.skills);
+      expect(provider.callAPICalls).toHaveLength(2);
+      expect(provider.buildPromptCalls[1].previousError).toBe(error);
+    });
+
+    it('should accept an empty skill selection when the profile has no skills', async () => {
+      const provider = new TestProvider(['raw'], [{ summary: 'Tailored summary from AI', experience: [], skills: [] }]);
+
+      const result = await provider.generateCV(createMockProfile({ skills: [] }), 'vacancy', 'es');
+
+      expect(result.skills).toEqual([]);
+      expect(provider.callAPICalls).toHaveLength(1);
     });
 
     it('should retry when an experience reference is outside the profile', async () => {
@@ -155,6 +238,7 @@ describe('BaseAIProvider', () => {
         {
           summary: 'Tailored summary from AI',
           experience: [{ profile_index: 99, description: 'Invented experience' }],
+          skills: ALL_PROFILE_SKILLS,
         },
         createAIResponse(),
       ]);
@@ -164,6 +248,28 @@ describe('BaseAIProvider', () => {
       expect(result.experience[0].description).toBe('Tailored first experience description');
       expect(provider.callAPICalls).toHaveLength(2);
       expect(provider.buildPromptCalls[1].previousError).toContain('profile_index');
+    });
+
+    it('should retry with feedback when an experience reference is duplicated', async () => {
+      const provider = new TestProvider(['raw1', 'raw2'], [
+        {
+          summary: 'Tailored summary from AI',
+          experience: [
+            { profile_index: 0, description: 'First tailored version' },
+            { profile_index: 0, description: 'Second tailored version' },
+          ],
+          skills: ALL_PROFILE_SKILLS,
+        },
+        createAIResponse(),
+      ]);
+
+      const result = await provider.generateCV(profile, 'vacancy', 'es');
+
+      expect(result.experience[0].description).toBe('Tailored first experience description');
+      expect(provider.callAPICalls).toHaveLength(2);
+      expect(provider.buildPromptCalls[1].previousError).toBe(
+        '- path experience: profile_index 0 is referenced more than once'
+      );
     });
   });
 

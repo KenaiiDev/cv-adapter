@@ -10,7 +10,7 @@ TypeScript CLI that generates CVs tailored to job openings using AI. Direct PDF 
 ## Features
 
 - **Multi-provider AI**: Groq, Gemini, OpenAI, Anthropic, Ollama
-- **Categorized skills** (Languages, Frameworks, Tools, etc.) generated automatically by AI
+- **Relevant skills first**: the AI selects and orders the skills from your profile that best match the vacancy, without inventing new ones
 - **Direct PDF generation with pdfmake** — no Chromium or external dependencies required
 - **Bilingual**: Spanish / English
 - **Reusable profile** stored in `~/.cv-adapter/profile.json`
@@ -42,8 +42,9 @@ ACTIVE_PROVIDER=groq
 AI_API_KEY=your_key_here
 ```
 
-> **Optional variables per provider** (defaults in `src/infrastructure/ai/`):
-> `GROQ_MODEL`, `GEMINI_MODEL`, `OPENAI_MODEL`, `ANTHROPIC_MODEL`, `OLLAMA_MODEL`.
+> **Optional model override per provider** (default in parentheses):
+> `GROQ_MODEL` (`openai/gpt-oss-120b`), `GEMINI_MODEL` (`gemini-3.8-flash`), `OPENAI_MODEL` (`gpt-6-luna`),
+> `ANTHROPIC_MODEL` (`claude-haiku-5-5`), `OLLAMA_MODEL` (`llama3.2`).
 
 ## Usage
 
@@ -104,7 +105,7 @@ pnpm dev -- generate "Senior Python Developer at Mercado Libre - Requirements: P
 The command:
 1. Loads your profile from `~/.cv-adapter/profile.json`
 2. Prompts for the language (es/en) if `--lang` was not specified
-3. Calls AI to generate a tailored CV with categorized skills
+3. Calls AI to generate a tailored CV and select the most relevant profile skills
 4. Prompts for the output file name
 5. Generates the PDF directly and saves it in the current directory
 
@@ -279,9 +280,9 @@ Run `pnpm build` before `pnpm link --global`. Release `.tgz` files already conta
 
 Make sure the PDF has selectable text (not a scanned image). `pdf-parse` does not perform OCR.
 
-**Skills are not categorized**
+**Skills are missing or in the wrong category**
 
-AI may not categorize them on the first iteration. Regenerate the CV or adjust the prompt in `src/infrastructure/ai/PromptBuilder.ts`.
+The AI only selects and orders skills that already exist in your profile; categories come from the profile. Fix them with `cv profile --edit`, then regenerate the CV.
 
 **`cv profile --edit` opens nano and I do not like it**
 

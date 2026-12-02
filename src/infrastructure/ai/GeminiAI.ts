@@ -21,7 +21,7 @@ export class GeminiAI extends BaseAIProvider {
   }
 
   getModel(): string {
-    return "gemini-2.5-flash";
+    return process.env.GEMINI_MODEL || "gemini-3.8-flash";
   }
 
   getEndpoint(): string {

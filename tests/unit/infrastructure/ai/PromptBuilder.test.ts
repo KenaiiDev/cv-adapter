@@ -66,8 +66,17 @@ describe('PromptBuilder', () => {
       const profile = createMockProfile();
       const prompt = builder.build(profile, 'vacancy', 'es', { currentDate: '2026-01-01' });
 
-      expect(prompt).toContain('Tailor only the summary and experience descriptions');
+      expect(prompt).toContain('Tailor only the summary and experience descriptions, and select skills');
       expect(prompt).toContain('zero-based profile_index');
+    });
+
+    it('should ask the AI to select and order profile skills by reference only', () => {
+      const profile = createMockProfile();
+      const prompt = builder.build(profile, 'vacancy', 'es', { currentDate: '2026-01-01' });
+
+      expect(prompt).toContain('zero-based category_index');
+      expect(prompt).toContain('Never invent, rename, or merge skills or categories');
+      expect(prompt).toContain('"skills": [{ "category_index": 0, "item_indexes": [1, 0] }]');
     });
 
     it('should NOT include feedback section when previousError is undefined', () => {

@@ -7,13 +7,17 @@ import { DomainError } from '../../domain/errors/DomainError.js';
 
 const promptBuilder = new PromptBuilder();
 
+interface AnthropicResponse {
+  content?: Array<{ type: string; text?: string }>;
+}
+
 export class AnthropicAI extends BaseAIProvider {
   getProviderName(): string {
     return 'anthropic';
   }
 
   getModel(): string {
-    return process.env.ANTHROPIC_MODEL || 'claude-3-haiku-20240307';
+    return process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5';
   }
 
   getEndpoint(): string {
@@ -46,7 +50,7 @@ export class AnthropicAI extends BaseAIProvider {
       },
       body: JSON.stringify({
         model: this.getModel(),
-        max_tokens: 4096,
+        max_tokens: 16000,
         messages: [{ role: 'user', content: prompt }],
       }),
     });
@@ -55,8 +59,8 @@ export class AnthropicAI extends BaseAIProvider {
       throw new DomainError(`Anthropic API error: ${response.status}`, 'AI_ERROR');
     }
 
-    const data: any = await response.json();
-    return data.content[0]?.text || '';
+    const data = (await response.json()) as AnthropicResponse;
+    return data.content?.find(block => block.type === 'text')?.text || '';
   }
 
   protected parseResponse(content: string): Partial<CVData> {

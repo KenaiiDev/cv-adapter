@@ -9,8 +9,9 @@ export const DEFAULT_RULES: readonly string[] = [
   'Follow Harvard style (clean, simple, no colors)',
   'The current date is ${currentDate}. Use profile dates only to calculate experience duration; do not invent dates or factual claims.',
   'Output MUST be a flat JSON object. Never return markdown tables, code fences, or any wrapper. If a section in the source profile contains tabular data, flatten it to a single string per field.',
-  'Tailor only the summary and experience descriptions. Do not return identity, contact, company, title, date, education, skill, or language fields.',
+  'Tailor only the summary and experience descriptions, and select skills. Do not return identity, contact, company, title, date, education, or language fields.',
   'For each tailored experience description, use the zero-based profile_index of the matching experience from the source profile.',
+  'Select the profile skills most relevant to the vacancy and order them by relevance. Reference each category by its zero-based category_index in the profile skills array and each skill by its zero-based index in that category items array (item_indexes). Never invent, rename, or merge skills or categories.',
 ];
 
 export interface PromptOptions {
@@ -53,7 +54,8 @@ ${vacancy}
 Output format (JSON only):
 {
   "summary": "Professional summary tailored to the vacancy",
-  "experience": [{ "profile_index": 0, "description": "Tailored description for the first profile experience" }]
+  "experience": [{ "profile_index": 0, "description": "Tailored description for the first profile experience" }],
+  "skills": [{ "category_index": 0, "item_indexes": [1, 0] }]
 }`;
   }
 }
