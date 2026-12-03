@@ -20,6 +20,7 @@ describe('GenerateCommand', () => {
   let prompts: MockProxy<GeneratePrompts>;
   let pdfGenerator: MockProxy<IPDFGenerator>;
   let markdownGenerator: MockProxy<CVDocumentGenerator>;
+  let docxGenerator: MockProxy<CVDocumentGenerator>;
   let fileWriter: MockProxy<FileWriter>;
   let logger: MockProxy<Logger>;
   let command: GenerateCommand;
@@ -46,6 +47,7 @@ describe('GenerateCommand', () => {
     prompts = mock<GeneratePrompts>();
     pdfGenerator = mock<IPDFGenerator>();
     markdownGenerator = mock<CVDocumentGenerator>();
+    docxGenerator = mock<CVDocumentGenerator>();
     fileWriter = mock<FileWriter>();
     logger = mock<Logger>();
 
@@ -56,13 +58,14 @@ describe('GenerateCommand', () => {
     prompts.requestFilename.mockResolvedValue('ada-cv');
     pdfGenerator.generate.mockResolvedValue(Buffer.from('pdf'));
     markdownGenerator.generate.mockResolvedValue(Buffer.from('# md'));
+    docxGenerator.generate.mockResolvedValue(Buffer.from('docx'));
 
     command = new GenerateCommand(
       repository,
       () => aiProvider,
       review,
       prompts,
-      { pdf: pdfGenerator, md: markdownGenerator },
+      { pdf: pdfGenerator, md: markdownGenerator, docx: docxGenerator },
       fileWriter,
       logger,
     );
@@ -90,11 +93,21 @@ describe('GenerateCommand', () => {
     expect(logger.log).toHaveBeenCalledWith(`✅ Markdown saved to: ${path.resolve(process.cwd(), 'ada-cv.md')}`);
   });
 
+  it('exports the approved CV as Word with --format docx', async () => {
+    await command.execute('Data engineer', 'en', { format: 'docx' });
+
+    expect(docxGenerator.generate).toHaveBeenCalledWith(cvData, 'en');
+    expect(pdfGenerator.generate).not.toHaveBeenCalled();
+    expect(fileWriter.write).toHaveBeenCalledWith(path.resolve(process.cwd(), 'ada-cv.docx'), Buffer.from('docx'));
+    expect(logger.log).toHaveBeenCalledWith('📄 Generating Word...');
+    expect(logger.log).toHaveBeenCalledWith(`✅ Word saved to: ${path.resolve(process.cwd(), 'ada-cv.docx')}`);
+  });
+
   it('rejects an unsupported output format before calling the AI', async () => {
-    await expect(command.execute('Data engineer', 'en', { format: 'docx' })).rejects.toMatchObject({
-      message: 'Unsupported output format: docx',
+    await expect(command.execute('Data engineer', 'en', { format: 'html' })).rejects.toMatchObject({
+      message: 'Unsupported output format: html',
       code: 'INVALID_FORMAT',
-      suggestion: 'Use --format pdf or --format md',
+      suggestion: 'Use --format pdf, --format md or --format docx',
     });
 
     expect(aiProvider.generateCV).not.toHaveBeenCalled();

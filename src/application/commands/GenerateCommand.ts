@@ -40,7 +40,7 @@ export class GenerateCommand {
       throw new DomainError(
         `Unsupported output format: ${format}`,
         'INVALID_FORMAT',
-        'Use --format pdf or --format md',
+        'Use --format pdf, --format md or --format docx',
       );
     }
     const { extension, label } = OUTPUT_FORMATS[format];

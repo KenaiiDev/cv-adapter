@@ -12,7 +12,7 @@ TypeScript CLI that generates CVs tailored to job openings using AI. Direct PDF 
 - **Multi-provider AI**: Groq, Gemini, OpenAI, Anthropic, Ollama, using each provider's JSON or structured output mode
 - **Relevant content first**: the AI selects and orders the experiences and skills from your profile that best match the vacancy, without inventing new ones. Titles, companies and dates always come from your profile
 - **Direct PDF generation with pdfmake** — no Chromium or external dependencies required
-- **Markdown export** with `--format md`
+- **Markdown and Word export** with `--format md` or `--format docx`
 - **Vacancy match score** and missing keywords in the preview, so you know what the CV cannot claim
 - **Optional AI parsing** of your PDF CV with `--ai-parse`; the regex parser stays the default
 - **Bilingual**: Spanish / English
@@ -127,13 +127,14 @@ The command:
 
 Example output: `cv-senior-python.pdf` in your working directory. The filename is sanitized: path separators, `..` and invalid characters are removed, so the PDF is always written to the working directory.
 
-Use `--format md` to export the approved CV as Markdown (`<name>.md`) instead of PDF. The Markdown file has the same sections and order as the PDF:
+Use `--format md` to export the approved CV as Markdown (`<name>.md`), or `--format docx` to export it as a Word document (`<name>.docx`), instead of PDF. Both have the same sections and order as the PDF, and the Word document also keeps its layout (A4, centered header, section rules, right-aligned dates), so you can edit it or upload it where a `.docx` is required:
 
 ```bash
 pnpm dev -- generate --file vacancy.txt --lang en --format md
+pnpm dev -- generate --file vacancy.txt --lang en --format docx
 ```
 
-Without a TTY (scripts, CI), generation is refused unless `--yes` approves it explicitly. `--lang` is then required, and the file is saved as `CV-generated.pdf` (or `CV-generated.md` with `--format md`):
+Without a TTY (scripts, CI), generation is refused unless `--yes` approves it explicitly. `--lang` is then required, and the file is saved as `CV-generated.pdf` (or `CV-generated.md` / `CV-generated.docx` with `--format md` / `--format docx`):
 
 ```bash
 pnpm dev -- generate "Senior Python Developer" --lang en --yes
@@ -184,6 +185,7 @@ Set `EDITOR` to an editor executable, for example `export EDITOR=vim`. Editor ar
 | `pnpm dev -- generate "<vacancy>" --lang <es\|en> --yes` | Generate without interactive approval |
 | `pnpm dev -- generate --file <path>` | Read the vacancy from a file |
 | `pnpm dev -- generate "<vacancy>" --format md` | Export the CV as Markdown instead of PDF |
+| `pnpm dev -- generate "<vacancy>" --format docx` | Export the CV as a Word document instead of PDF |
 | `pnpm dev -- profile` / `--show` | Show the current profile |
 | `pnpm dev -- profile --edit` | Edit the staged profile in `$EDITOR` |
 | `pnpm dev -- interactive` (alias `i`) | Interactive mode (menu) |
@@ -255,8 +257,9 @@ cv-adapter/
 │   │   ├── parsers/                      # PDFParser
 │   │   ├── pdf/                          # PDFGenerator, CVDataToPdfmakeConverter
 │   │   ├── markdown/                     # CVMarkdownGenerator (--format md)
+│   │   ├── docx/                         # CVDocxGenerator (--format docx)
 │   │   ├── repositories/                 # JSONProfileRepository
-│   │   └── CVSectionLabels.ts            # Section titles shared by PDF and Markdown
+│   │   └── CVSectionLabels.ts            # Section titles shared by PDF, Markdown and Word
 │   ├── types/                            # TypeScript declarations (ambient)
 │   └── main.ts                           # Entry point (loads config, wires adapters)
 ├── test-data/                        # Mock data for tests

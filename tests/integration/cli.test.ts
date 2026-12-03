@@ -57,7 +57,7 @@ describe('CLI process boundary', () => {
   it('documents the output format option', async () => {
     const result = await runCli(['generate', '--help']);
 
-    expect(result.stdout).toContain('--format <pdf|md>');
+    expect(result.stdout).toContain('--format <pdf|md|docx>');
   });
 
   it('rejects generate without a vacancy before loading the profile', async () => {
