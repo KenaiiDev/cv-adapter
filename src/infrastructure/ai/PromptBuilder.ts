@@ -65,3 +65,48 @@ Output format (JSON only):
 export function getCurrentDate(now: Date = new Date()): string {
   return now.toISOString().split('T')[0];
 }
+
+export const PROFILE_EXTRACTION_RULES: readonly string[] = [
+  'Extract only information that appears in the CV text. Never invent, infer, translate, or complete missing data.',
+  'Copy names, companies, titles, institutions and dates exactly as they appear in the CV text.',
+  'Use an empty string for any text field the CV does not provide, and an empty array for any section it does not have.',
+  'experience: one entry per role, with title, company, start_date, end_date (for example "Present") and the role description as written.',
+  'skills: group skills by the categories the CV uses; use "Skills" as the category when the CV has none.',
+  'Output MUST be a flat JSON object. Never return markdown, code fences, or any wrapper.',
+];
+
+export class ProfileExtractionPromptBuilder {
+  build(cvText: string, previousError?: string): string {
+    const rulesText = PROFILE_EXTRACTION_RULES.map(rule => `- ${rule}`).join('\n');
+    const feedbackSection = previousError
+      ? `
+
+PREVIOUS ATTEMPT FAILED VALIDATION. The following issues were detected in your last response:
+${previousError}
+
+Fix the issues and return valid JSON that satisfies the schema below.`
+      : '';
+
+    return `You extract structured profile data from CV text.
+
+Convert the CV text below into JSON.
+Output ONLY valid JSON, no markdown, no explanations.${feedbackSection}
+
+Rules:
+${rulesText}
+
+CV text:
+${cvText}
+
+Output format (JSON only):
+{
+  "name": "Full name",
+  "contact": { "email": "", "phone": "", "location": "", "linkedin": "", "github": "" },
+  "summary": "",
+  "experience": [{ "title": "", "company": "", "start_date": "", "end_date": "", "description": "" }],
+  "education": [{ "degree": "", "institution": "", "year": "", "description": "" }],
+  "skills": [{ "category": "", "items": [""] }],
+  "languages": [{ "language": "", "level": "" }]
+}`;
+  }
+}

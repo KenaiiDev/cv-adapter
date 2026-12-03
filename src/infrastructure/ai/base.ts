@@ -1,13 +1,29 @@
 import type { Profile } from '../../domain/entities/Profile.js';
 import type { CVData } from '../../domain/entities/CVData.js';
 import type { IAIProvider, Language } from '../../interfaces/IAIProvider.js';
-import { PromptBuilder, getCurrentDate, type PromptOptions } from './PromptBuilder.js';
-import { CVDataSchema, formatZodError, type AIResponse } from './schemas.js';
+import type { ExtractedProfile, IProfileExtractor } from '../../interfaces/IProfileExtractor.js';
+import {
+  PromptBuilder,
+  ProfileExtractionPromptBuilder,
+  getCurrentDate,
+  type PromptOptions,
+} from './PromptBuilder.js';
+import {
+  CVDataSchema,
+  PROFILE_EXTRACTION_OUTPUT,
+  ProfileExtractionSchema,
+  TAILORED_CV_OUTPUT,
+  formatZodError,
+  type AIResponse,
+  type ProfileExtractionResponse,
+  type StructuredOutput,
+} from './schemas.js';
 import { DomainError } from '../../domain/errors/DomainError.js';
 
 const MAX_ATTEMPTS = 2;
 const MAX_ERROR_DETAIL_LENGTH = 300;
 const promptBuilder = new PromptBuilder();
+const profileExtractionPromptBuilder = new ProfileExtractionPromptBuilder();
 
 export interface RequestPolicy {
   /** Abort a request (including reading its body) after this many milliseconds. */
@@ -32,7 +48,7 @@ export interface JSONRequest {
   body: unknown;
 }
 
-export abstract class BaseAIProvider implements IAIProvider {
+export abstract class BaseAIProvider implements IAIProvider, IProfileExtractor {
   private readonly requestPolicy: RequestPolicy;
 
   constructor(requestPolicy: Partial<RequestPolicy> = {}) {
@@ -42,7 +58,7 @@ export abstract class BaseAIProvider implements IAIProvider {
   abstract getProviderName(): string;
   abstract getModel(): string;
   abstract getEndpoint(): string;
-  protected abstract callAPI(prompt: string): Promise<string>;
+  protected abstract callAPI(prompt: string, output: StructuredOutput): Promise<string>;
 
   /** Human-readable provider name used in error messages. */
   protected getDisplayName(): string {
@@ -168,7 +184,7 @@ export abstract class BaseAIProvider implements IAIProvider {
         previousError: lastError,
       };
       const prompt = this.buildPrompt(profile, vacancy, language, options);
-      const response = await this.callAPI(prompt);
+      const response = await this.callAPI(prompt, TAILORED_CV_OUTPUT);
       const raw = this.parseResponse(response);
 
       const result = CVDataSchema.safeParse(raw);
@@ -189,6 +205,32 @@ export abstract class BaseAIProvider implements IAIProvider {
 
     throw new DomainError(
       `AI failed to produce valid CVData after ${MAX_ATTEMPTS} attempts`,
+      'AI_VALIDATION',
+      lastError
+    );
+  }
+
+  async extractProfile(cvText: string): Promise<ExtractedProfile> {
+    let lastError: string | undefined;
+
+    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
+      const prompt = profileExtractionPromptBuilder.build(cvText, lastError);
+      const raw = this.parseResponse(await this.callAPI(prompt, PROFILE_EXTRACTION_OUTPUT));
+
+      const result = ProfileExtractionSchema.safeParse(raw);
+      if (!result.success) {
+        lastError = formatZodError(result.error);
+        continue;
+      }
+
+      lastError = findUngroundedFacts(result.data, cvText);
+      if (!lastError) {
+        return toExtractedProfile(result.data);
+      }
+    }
+
+    throw new DomainError(
+      `AI failed to extract a valid profile after ${MAX_ATTEMPTS} attempts`,
       'AI_VALIDATION',
       lastError
     );
@@ -271,4 +313,52 @@ export abstract class BaseAIProvider implements IAIProvider {
 
     return undefined;
   }
+}
+
+function normalizeForMatch(value: string): string {
+  return value.toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Returns feedback for identity facts (name, email, roles and studies) that do
+ * not appear in the CV text, so the AI cannot invent them.
+ */
+function findUngroundedFacts(extracted: ProfileExtractionResponse, cvText: string): string | undefined {
+  const source = normalizeForMatch(cvText);
+  const facts: Array<[path: string, value: string]> = [
+    ['name', extracted.name],
+    ['contact.email', extracted.contact.email],
+    ...extracted.experience.flatMap((experience, index): Array<[string, string]> => [
+      [`experience.${index}.title`, experience.title],
+      [`experience.${index}.company`, experience.company],
+    ]),
+    ...extracted.education.flatMap((education, index): Array<[string, string]> => [
+      [`education.${index}.degree`, education.degree],
+      [`education.${index}.institution`, education.institution],
+    ]),
+  ];
+
+  const ungrounded = facts.filter(([, value]) => {
+    const normalized = normalizeForMatch(value);
+    return normalized.length > 0 && !source.includes(normalized);
+  });
+
+  if (ungrounded.length === 0) return undefined;
+  return ungrounded
+    .map(([path, value]) => `- path ${path}: "${value}" does not appear in the CV text`)
+    .join('\n');
+}
+
+function withoutEmpty<T extends Record<string, unknown>>(record: T): T {
+  return Object.fromEntries(
+    Object.entries(record).filter(([, value]) => value !== undefined && value !== '')
+  ) as T;
+}
+
+function toExtractedProfile(extracted: ProfileExtractionResponse): ExtractedProfile {
+  return withoutEmpty({
+    ...extracted,
+    contact: { ...withoutEmpty(extracted.contact), email: extracted.contact.email },
+    education: extracted.education.map(education => withoutEmpty(education)),
+  });
 }

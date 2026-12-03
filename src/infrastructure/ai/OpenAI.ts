@@ -1,5 +1,5 @@
 import { OpenAICompatibleProvider } from './OpenAICompatibleProvider.js';
-import { AI_RESPONSE_JSON_SCHEMA } from './schemas.js';
+import type { StructuredOutput } from './schemas.js';
 
 export class OpenAIProvider extends OpenAICompatibleProvider {
   getProviderName(): string {
@@ -18,12 +18,12 @@ export class OpenAIProvider extends OpenAICompatibleProvider {
     return 'https://api.openai.com/v1/chat/completions';
   }
 
-  protected getRequestOptions(): Record<string, unknown> {
+  protected getRequestOptions(output: StructuredOutput): Record<string, unknown> {
     return {
       max_completion_tokens: 16000,
       response_format: {
         type: 'json_schema',
-        json_schema: { name: 'tailored_cv', strict: true, schema: AI_RESPONSE_JSON_SCHEMA },
+        json_schema: { name: output.name, strict: true, schema: output.schema },
       },
     };
   }

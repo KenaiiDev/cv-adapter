@@ -1,4 +1,5 @@
 import type { IAIProvider } from '../../interfaces/IAIProvider.js';
+import type { IProfileExtractor } from '../../interfaces/IProfileExtractor.js';
 import type { AppConfig } from '../config/AppConfig.js';
 import { DomainError } from '../../domain/errors/DomainError.js';
 import { GroqAI } from './GroqAI.js';
@@ -7,7 +8,7 @@ import { OpenAIProvider } from './OpenAI.js';
 import { AnthropicAI } from './AnthropicAI.js';
 import { OllamaAI } from './OllamaAI.js';
 
-export function createAIProvider(config: AppConfig): IAIProvider {
+export function createAIProvider(config: AppConfig): IAIProvider & IProfileExtractor {
   const { providers } = config;
 
   switch (config.activeProvider) {

@@ -94,4 +94,15 @@ describe('InitCommand', () => {
     expect(exit).not.toHaveBeenCalled();
     expect(mockLogger.error).not.toHaveBeenCalled();
   });
+
+  it('parses the PDF with the AI when aiParse is requested', async () => {
+    mockParseProfile.fromPDFWithAI.mockResolvedValue(mockProfile);
+
+    await command.execute('/path/to/cv.pdf', 'es', { aiParse: true });
+
+    expect(mockLogger.log).toHaveBeenCalledWith('📄 Parsing PDF with AI: /path/to/cv.pdf');
+    expect(mockParseProfile.fromPDFWithAI).toHaveBeenCalledWith('/path/to/cv.pdf');
+    expect(mockParseProfile.fromPDF).not.toHaveBeenCalled();
+    expect(mockRepo.save).toHaveBeenCalledWith(mockProfile);
+  });
 });

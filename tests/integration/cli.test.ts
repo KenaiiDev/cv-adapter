@@ -90,6 +90,15 @@ describe('CLI process boundary', () => {
     expect(result.stdout).toContain('--yes');
   });
 
+  it('exposes opt-in AI parsing for init and update', async () => {
+    for (const command of ['init', 'update']) {
+      const result = await runCli([command, '--help']);
+
+      expect(result.stdout).toContain('--ai-parse');
+      expect(result.stdout).toContain('Parse the PDF with AI (sends the CV text to the AI provider)');
+    }
+  });
+
   it('exposes explicit approval for generated CVs', async () => {
     const result = await runCli(['generate', '--help']);
 

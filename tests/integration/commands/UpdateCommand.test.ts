@@ -201,4 +201,27 @@ describe('UpdateCommand', () => {
     expect(exit).not.toHaveBeenCalled();
     expect(mockLogger.error).not.toHaveBeenCalled();
   });
+
+  it('parses the updated PDF with the AI when aiParse is requested', async () => {
+    mockRepo.exists.mockResolvedValue(true);
+    mockParseProfile.fromPDFWithAI.mockResolvedValue(mockProfile);
+
+    await command.execute('/path/to/updated.pdf', 'es', { aiParse: true, yes: true });
+
+    expect(mockLogger.log).toHaveBeenCalledWith('📄 Parsing updated PDF with AI: /path/to/updated.pdf');
+    expect(mockParseProfile.fromPDFWithAI).toHaveBeenCalledWith('/path/to/updated.pdf');
+    expect(mockParseProfile.fromPDF).not.toHaveBeenCalled();
+    expect(mockRepo.replace).toHaveBeenCalledWith(mockProfile);
+  });
+
+  it('parses with the AI when aiParse is requested and no profile exists yet', async () => {
+    mockRepo.exists.mockResolvedValue(false);
+    mockParseProfile.fromPDFWithAI.mockResolvedValue(mockProfile);
+
+    await command.execute('/path/to/updated.pdf', 'es', { aiParse: true });
+
+    expect(mockParseProfile.fromPDFWithAI).toHaveBeenCalledWith('/path/to/updated.pdf');
+    expect(mockParseProfile.fromPDF).not.toHaveBeenCalled();
+    expect(mockRepo.save).toHaveBeenCalledWith(mockProfile);
+  });
 });
