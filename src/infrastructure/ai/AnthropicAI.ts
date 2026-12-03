@@ -1,6 +1,6 @@
 import type { AIProviderConfig } from '../config/AppConfig.js';
 import { BaseAIProvider, type RequestPolicy } from './base.js';
-import { AI_RESPONSE_JSON_SCHEMA } from './schemas.js';
+import type { StructuredOutput } from './schemas.js';
 
 interface AnthropicResponse {
   content?: Array<{ type: string; text?: string }>;
@@ -27,7 +27,7 @@ export class AnthropicAI extends BaseAIProvider {
     return 'https://api.anthropic.com/v1/messages';
   }
 
-  protected async callAPI(prompt: string): Promise<string> {
+  protected async callAPI(prompt: string, output: StructuredOutput): Promise<string> {
     const data = await this.postJSON<AnthropicResponse>(this.getEndpoint(), {
       headers: {
         'x-api-key': this.requireAPIKey(this.config.apiKey),
@@ -36,7 +36,7 @@ export class AnthropicAI extends BaseAIProvider {
       body: {
         model: this.getModel(),
         max_tokens: 16000,
-        output_config: { format: { type: 'json_schema', schema: AI_RESPONSE_JSON_SCHEMA } },
+        output_config: { format: { type: 'json_schema', schema: output.schema } },
         messages: [{ role: 'user', content: prompt }],
       },
     });

@@ -2,6 +2,8 @@ import { PDFParser } from '../../infrastructure/parsers/PDFParser.js';
 import { JSONProfileRepository } from '../../infrastructure/repositories/JSONProfileRepository.js';
 import { ParseProfile } from '../services/ParseProfile.js';
 import type { IProfileRepository } from '../../interfaces/IProfileRepository.js';
+import type { IProfileExtractor } from '../../interfaces/IProfileExtractor.js';
+import type { Profile } from '../../domain/entities/Profile.js';
 import type { Logger } from '../../interfaces/Logger.js';
 import { defaultLogger } from '../../interfaces/Logger.js';
 import { DomainError } from '../../domain/errors/DomainError.js';
@@ -11,6 +13,8 @@ import { createProfileDiff, formatProfileDiff } from '../services/ProfileDiff.js
 
 export interface UpdateOptions {
   yes?: boolean;
+  /** Parse the PDF with the configured AI provider instead of the regex parser. */
+  aiParse?: boolean;
 }
 
 export class UpdateCommand {
@@ -39,7 +43,7 @@ export class UpdateCommand {
     const exists = await this.repository.exists();
     if (!exists) {
       this.logger.log('⚠️  No profile found. Running init instead...');
-      const profile = await this.parseProfile.fromPDF(pdfPath, lang);
+      const profile = await this.parse(pdfPath, lang, options);
       await this.repository.save(profile);
       this.logger.log(`\n✅ Profile created successfully!`);
       return;
@@ -50,8 +54,8 @@ export class UpdateCommand {
       throw new DomainError('Stored profile could not be loaded', 'PROFILE_NOT_FOUND');
     }
 
-    this.logger.log(`📄 Parsing updated PDF: ${pdfPath}`);
-    const profile = await this.parseProfile.fromPDF(pdfPath, lang);
+    this.logger.log(`📄 Parsing updated PDF${options.aiParse ? ' with AI' : ''}: ${pdfPath}`);
+    const profile = await this.parse(pdfPath, lang, options);
     this.logger.log(formatProfileDiff(createProfileDiff(storedProfile, profile)));
 
     if (!options.yes) {
@@ -73,12 +77,18 @@ export class UpdateCommand {
     await this.repository.replace(profile);
     this.logger.log(`\n✅ Profile updated successfully!`);
   }
+
+  private parse(pdfPath: string, lang: 'es' | 'en', options: UpdateOptions): Promise<Profile> {
+    return options.aiParse
+      ? this.parseProfile.fromPDFWithAI(pdfPath)
+      : this.parseProfile.fromPDF(pdfPath, lang);
+  }
 }
 
-export function createUpdateCommand(): UpdateCommand {
+export function createUpdateCommand(createExtractor?: () => IProfileExtractor): UpdateCommand {
   const parser = new PDFParser();
   const repository = new JSONProfileRepository();
-  const parseProfile = new ParseProfile(parser);
+  const parseProfile = new ParseProfile(parser, createExtractor);
   return new UpdateCommand(
     parseProfile,
     repository,
@@ -86,5 +96,3 @@ export function createUpdateCommand(): UpdateCommand {
     new InquirerUpdateConfirmation(),
   );
 }
-
-export const updateCommand = createUpdateCommand();

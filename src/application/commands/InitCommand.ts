@@ -4,6 +4,12 @@ import { ParseProfile } from '../services/ParseProfile.js';
 import type { Logger } from '../../interfaces/Logger.js';
 import { defaultLogger } from '../../interfaces/Logger.js';
 import type { IProfileRepository } from '../../interfaces/IProfileRepository.js';
+import type { IProfileExtractor } from '../../interfaces/IProfileExtractor.js';
+
+export interface InitOptions {
+  /** Parse the PDF with the configured AI provider instead of the regex parser. */
+  aiParse?: boolean;
+}
 
 export class InitCommand {
   private parseProfile: ParseProfile;
@@ -20,19 +26,23 @@ export class InitCommand {
     this.logger = logger;
   }
 
-  async execute(pdfPath: string, lang: 'es' | 'en' = 'es'): Promise<void> {
-    this.logger.log(`📄 Parsing PDF: ${pdfPath}`);
-    const profile = await this.parseProfile.fromPDF(pdfPath, lang);
+  async execute(pdfPath: string, lang: 'es' | 'en' = 'es', options: InitOptions = {}): Promise<void> {
+    let profile;
+    if (options.aiParse) {
+      this.logger.log(`📄 Parsing PDF with AI: ${pdfPath}`);
+      profile = await this.parseProfile.fromPDFWithAI(pdfPath);
+    } else {
+      this.logger.log(`📄 Parsing PDF: ${pdfPath}`);
+      profile = await this.parseProfile.fromPDF(pdfPath, lang);
+    }
     await this.repository.save(profile);
     this.logger.log(`\n✅ Profile initialized successfully!`);
   }
 }
 
-export function createInitCommand(): InitCommand {
+export function createInitCommand(createExtractor?: () => IProfileExtractor): InitCommand {
   const parser = new PDFParser();
   const repository = new JSONProfileRepository();
-  const parseProfile = new ParseProfile(parser);
+  const parseProfile = new ParseProfile(parser, createExtractor);
   return new InitCommand(parseProfile, repository, defaultLogger);
 }
-
-export const initCommand = createInitCommand();

@@ -1,6 +1,6 @@
 import type { AIProviderConfig } from '../config/AppConfig.js';
 import { BaseAIProvider, type RequestPolicy } from './base.js';
-import { AI_RESPONSE_JSON_SCHEMA } from './schemas.js';
+import type { StructuredOutput } from './schemas.js';
 
 interface OllamaChatResponse {
   message?: { content?: string };
@@ -36,13 +36,13 @@ export class OllamaAI extends BaseAIProvider {
     return `${baseUrl}/api/chat`;
   }
 
-  protected async callAPI(prompt: string): Promise<string> {
+  protected async callAPI(prompt: string, output: StructuredOutput): Promise<string> {
     const data = await this.postJSON<OllamaChatResponse>(this.getEndpoint(), {
       body: {
         model: this.getModel(),
         messages: [{ role: 'user', content: prompt }],
         stream: false,
-        format: AI_RESPONSE_JSON_SCHEMA,
+        format: output.schema,
       },
     });
 

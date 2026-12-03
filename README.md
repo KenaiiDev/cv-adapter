@@ -14,6 +14,7 @@ TypeScript CLI that generates CVs tailored to job openings using AI. Direct PDF 
 - **Direct PDF generation with pdfmake** — no Chromium or external dependencies required
 - **Markdown export** with `--format md`
 - **Vacancy match score** and missing keywords in the preview, so you know what the CV cannot claim
+- **Optional AI parsing** of your PDF CV with `--ai-parse`; the regex parser stays the default
 - **Bilingual**: Spanish / English
 - **Reusable profile** stored in `~/.cv-adapter/profile.json`
 - **Harvard format**: clean, ATS-friendly, optimized for one page
@@ -98,6 +99,12 @@ cv --version
 pnpm dev -- init --pdf ~/cv/CV_Lucas_Villanueva.pdf --lang es
 ```
 
+The default parser reads the PDF with regular expressions and works offline. If it misreads your layout, `--ai-parse` (on `init` and `update`) extracts the profile with the configured AI provider instead. This sends the CV text to that provider. Names, emails, titles, companies, degrees and institutions must appear in the CV text, otherwise the extraction is retried once and then rejected. `update` still shows the diff and asks for confirmation before replacing the profile.
+
+```bash
+pnpm dev -- init --pdf ~/cv/CV.pdf --ai-parse
+```
+
 ### Generate a CV for a job opening
 
 ```bash
@@ -171,6 +178,7 @@ Set `EDITOR` to an editor executable, for example `export EDITOR=vim`. Editor ar
 | `pnpm dev -- init --pdf <path>` | Create a profile from a PDF |
 | `pnpm dev -- init --pdf <path> --lang <es\|en>` | Create a profile in a specific language |
 | `pnpm dev -- update --pdf <path>` | Update the profile from a new PDF |
+| `pnpm dev -- init --pdf <path> --ai-parse` | Parse the PDF with the AI provider (also on `update`) |
 | `pnpm dev -- generate "<vacancy>"` | Generate a CV tailored to a job opening |
 | `pnpm dev -- generate "<vacancy>" --lang <es\|en>` | Generate a CV in a specific language |
 | `pnpm dev -- generate "<vacancy>" --lang <es\|en> --yes` | Generate without interactive approval |
@@ -218,6 +226,7 @@ cv-adapter/
 │   ├── interfaces/                       # Contracts (ports)
 │   │   ├── IAIProvider.ts                # Provider contract
 │   │   ├── IParser.ts                    # Parser contract
+│   │   ├── IProfileExtractor.ts          # AI profile extraction contract (--ai-parse)
 │   │   ├── CVDocumentGenerator.ts        # Document generator contract + output formats
 │   │   ├── IPDFGenerator.ts              # PDF generator contract
 │   │   ├── IProfileRepository.ts         # Persistence contract
@@ -236,8 +245,8 @@ cv-adapter/
 │   │   │   ├── AnthropicAI.ts
 │   │   │   ├── OllamaAI.ts
 │   │   │   ├── createAIProvider.ts       # Provider factory
-│   │   │   ├── PromptBuilder.ts          # Prompt construction
-│   │   │   └── schemas.ts                # Zod and JSON schemas of the AI response
+│   │   │   ├── PromptBuilder.ts          # Prompt construction (tailoring and profile extraction)
+│   │   │   └── schemas.ts                # Zod and JSON schemas of the AI responses
 │   │   ├── config/                       # AppConfig (loads .env values)
 │   │   ├── confirmation/                 # Inquirer approval and update confirmation
 │   │   ├── prompts/                      # Readline language and filename prompts

@@ -1,6 +1,7 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mock, type MockProxy } from 'vitest-mock-extended';
 import type { IParser } from '../../../../src/interfaces/IParser.ts';
+import type { IProfileExtractor } from '../../../../src/interfaces/IProfileExtractor.ts';
 import type { Profile } from '../../../../src/domain/entities/Profile.ts';
 import { ParseProfile } from '../../../../src/application/services/ParseProfile.ts';
 import * as fs from 'fs';
@@ -93,6 +94,62 @@ describe('ParseProfile', () => {
 
       expect(consoleSpy).not.toHaveBeenCalled();
       consoleSpy.mockRestore();
+    });
+  });
+
+  describe('fromPDFWithAI', () => {
+    const { updated_at: _updatedAt, ...extracted } = mockProfile;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-12-02T12:00:00.000Z'));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('extracts the profile from the PDF text with the AI instead of the regex parser', async () => {
+      const extractor = mock<IProfileExtractor>();
+      const createExtractor = vi.fn(() => extractor);
+      mockParser.parse.mockResolvedValue('John Doe\njohn@example.com');
+      extractor.extractProfile.mockResolvedValue(extracted);
+
+      const result = await new ParseProfile(mockParser, createExtractor).fromPDFWithAI('/path/to/cv.pdf');
+
+      expect(mockParser.parse).toHaveBeenCalledWith('/path/to/cv.pdf');
+      expect(extractor.extractProfile).toHaveBeenCalledWith('John Doe\njohn@example.com');
+      expect(mockParser.toProfile).not.toHaveBeenCalled();
+      expect(result).toEqual({ ...extracted, updated_at: '2026-12-02' });
+    });
+
+    it('creates the AI extractor only when AI parsing is requested', async () => {
+      const createExtractor = vi.fn(() => mock<IProfileExtractor>());
+      mockParser.parse.mockResolvedValue('John Doe');
+      mockParser.toProfile.mockReturnValue(mockProfile);
+
+      await new ParseProfile(mockParser, createExtractor).fromPDF('/path/to/cv.pdf');
+
+      expect(createExtractor).not.toHaveBeenCalled();
+    });
+
+    it('throws when the file does not exist without calling the AI', async () => {
+      vi.mocked(fs.existsSync).mockReturnValue(false);
+      const createExtractor = vi.fn(() => mock<IProfileExtractor>());
+
+      await expect(
+        new ParseProfile(mockParser, createExtractor).fromPDFWithAI('/nonexistent.pdf'),
+      ).rejects.toMatchObject({ code: 'FILE_NOT_FOUND' });
+      expect(createExtractor).not.toHaveBeenCalled();
+    });
+
+    it('rejects AI parsing when no extractor is configured', async () => {
+      mockParser.parse.mockResolvedValue('John Doe');
+
+      await expect(parseProfile.fromPDFWithAI('/path/to/cv.pdf')).rejects.toMatchObject({
+        code: 'AI_ERROR',
+        message: 'AI parsing is not available',
+      });
     });
   });
 

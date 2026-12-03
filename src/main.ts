@@ -4,8 +4,8 @@ import { Command } from 'commander';
 import inquirer from 'inquirer';
 import * as dotenv from 'dotenv';
 import { readFileSync } from 'node:fs';
-import { initCommand } from './application/commands/InitCommand.js';
-import { updateCommand } from './application/commands/UpdateCommand.js';
+import { createInitCommand } from './application/commands/InitCommand.js';
+import { createUpdateCommand } from './application/commands/UpdateCommand.js';
 import { GenerateCommand } from './application/commands/GenerateCommand.js';
 import { showProfileCommand, editProfileCommand } from './application/commands/ProfileCommand.js';
 import { createAIProvider } from './infrastructure/ai/createAIProvider.js';
@@ -18,6 +18,7 @@ import { PDFGenerator } from './infrastructure/pdf/PDFGenerator.js';
 import { ReadlineGeneratePrompts } from './infrastructure/prompts/ReadlineGeneratePrompts.js';
 import { JSONProfileRepository } from './infrastructure/repositories/JSONProfileRepository.js';
 import type { IAIProvider } from './interfaces/IAIProvider.js';
+import type { IProfileExtractor } from './interfaces/IProfileExtractor.js';
 import { defaultLogger } from './interfaces/Logger.js';
 import { reportCommandError } from './application/services/ReportCommandError.js';
 import { resolveVacancy } from './application/services/ResolveVacancy.js';
@@ -27,7 +28,10 @@ const logger = defaultLogger;
 dotenv.config();
 
 const config = loadConfig(process.env);
-const createConfiguredAIProvider = (): IAIProvider => createAIProvider(config);
+const createConfiguredAIProvider = (): IAIProvider & IProfileExtractor => createAIProvider(config);
+const initCommand = createInitCommand(createConfiguredAIProvider);
+const updateCommand = createUpdateCommand(createConfiguredAIProvider);
+const AI_PARSE_HELP = 'Parse the PDF with AI (sends the CV text to the AI provider)';
 
 const generateCommand = new GenerateCommand(
   new JSONProfileRepository(),
@@ -53,8 +57,9 @@ program
   .description('Initialize profile from a PDF CV')
   .requiredOption('--pdf <path>', 'Path to PDF file')
   .option('--lang <es|en>', 'Language of the CV', 'es')
+  .option('--ai-parse', AI_PARSE_HELP)
   .action(async (opts) => {
-    await initCommand.execute(opts.pdf, opts.lang);
+    await initCommand.execute(opts.pdf, opts.lang, { aiParse: opts.aiParse });
   });
 
 program
@@ -63,8 +68,9 @@ program
   .requiredOption('--pdf <path>', 'Path to PDF file')
   .option('--lang <es|en>', 'Language of the CV', 'es')
   .option('--yes', 'Replace the profile without interactive confirmation')
+  .option('--ai-parse', AI_PARSE_HELP)
   .action(async (opts) => {
-    await updateCommand.execute(opts.pdf, opts.lang, { yes: opts.yes });
+    await updateCommand.execute(opts.pdf, opts.lang, { yes: opts.yes, aiParse: opts.aiParse });
   });
 
 program
