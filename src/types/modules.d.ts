@@ -3,7 +3,7 @@ declare module 'pdf-parse' {
     text: string;
     numpages: number;
   }
-  function pdf(dataBuffer: Buffer): Promise<PDFData>;
+  function pdf(data: Uint8Array): Promise<PDFData>;
   export = pdf;
 }
 

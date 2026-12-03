@@ -7,8 +7,9 @@ export class PDFParser implements IParser {
   async parse(filePath: string): Promise<string> {
     try {
       const pdfParse = (await import('pdf-parse')).default;
-      const dataBuffer = fs.readFileSync(filePath);
-      const data = await pdfParse(dataBuffer);
+      // pdf.js reads the whole underlying ArrayBuffer, and Node can return a Buffer
+      // that is a slice of its shared pool. Copy the bytes into a standalone array.
+      const data = await pdfParse(new Uint8Array(fs.readFileSync(filePath)));
       return data.text;
     } catch (error) {
       throw new DomainError(
