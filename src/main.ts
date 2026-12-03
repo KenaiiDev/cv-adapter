@@ -14,6 +14,7 @@ import { InquirerGeneratedCVReview } from './infrastructure/confirmation/Inquire
 import { NodeFileReader } from './infrastructure/files/NodeFileReader.js';
 import { NodeFileWriter } from './infrastructure/files/NodeFileWriter.js';
 import { CVMarkdownGenerator } from './infrastructure/markdown/CVMarkdownGenerator.js';
+import { CVDocxGenerator } from './infrastructure/docx/CVDocxGenerator.js';
 import { PDFGenerator } from './infrastructure/pdf/PDFGenerator.js';
 import { ReadlineGeneratePrompts } from './infrastructure/prompts/ReadlineGeneratePrompts.js';
 import { JSONProfileRepository } from './infrastructure/repositories/JSONProfileRepository.js';
@@ -38,7 +39,7 @@ const generateCommand = new GenerateCommand(
   createConfiguredAIProvider,
   new InquirerGeneratedCVReview(),
   new ReadlineGeneratePrompts(),
-  { pdf: new PDFGenerator(), md: new CVMarkdownGenerator() },
+  { pdf: new PDFGenerator(), md: new CVMarkdownGenerator(), docx: new CVDocxGenerator() },
   new NodeFileWriter(),
 );
 
@@ -79,7 +80,7 @@ program
   .argument('[vacancy]', 'Job vacancy description (or use --file)')
   .option('--file <path>', 'Read the job vacancy description from a file')
   .option('--lang <es|en>', 'Language for the output CV')
-  .option('--format <pdf|md>', 'Output format: pdf or md (Markdown)', 'pdf')
+  .option('--format <pdf|md|docx>', 'Output format: pdf, md (Markdown) or docx (Word)', 'pdf')
   .option('--yes', 'Approve the generated CV without interactive review')
   .action(async (vacancyArgument: string | undefined, opts) => {
     const vacancy = await resolveVacancy({ argument: vacancyArgument, file: opts.file }, new NodeFileReader());

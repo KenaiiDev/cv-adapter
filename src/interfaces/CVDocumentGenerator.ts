@@ -8,6 +8,7 @@ export interface CVDocumentGenerator {
 export const OUTPUT_FORMATS = {
   pdf: { extension: 'pdf', label: 'PDF' },
   md: { extension: 'md', label: 'Markdown' },
+  docx: { extension: 'docx', label: 'Word' },
 } as const;
 
 export type OutputFormat = keyof typeof OUTPUT_FORMATS;
