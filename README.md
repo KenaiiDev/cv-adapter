@@ -87,7 +87,7 @@ cv generate "Senior Python Developer at Mercado Libre"
 From a `cv-adapter-*.tgz` file downloaded from a release:
 
 ```bash
-pnpm add --global ./cv-adapter-1.0.0.tgz
+pnpm add --global ./cv-adapter-1.1.0.tgz
 cv --help
 cv --version
 ```
