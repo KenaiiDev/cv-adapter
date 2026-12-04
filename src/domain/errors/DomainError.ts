@@ -14,7 +14,8 @@ export type ErrorCode =
   | 'GENERATE_VACANCY_REQUIRED'
   | 'GENERATE_VACANCY_CONFLICT'
   | 'RENDER_ERROR'
-  | 'PDF_ERROR';
+  | 'PDF_ERROR'
+  | 'PREVIEW_NOT_FOUND';
 
 export class DomainError extends Error {
   public code: ErrorCode;
