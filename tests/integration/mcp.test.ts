@@ -26,11 +26,11 @@ describe('cv mcp over stdio', () => {
     await rm(home, { recursive: true, force: true });
   });
 
-  async function connect(): Promise<void> {
+  async function connect(cwd = projectRoot): Promise<void> {
     const transport = new StdioClientTransport({
       command: process.execPath,
       args: [tsxCli, cliEntry, 'mcp', '--output-dir', home],
-      cwd: projectRoot,
+      cwd,
       env: { PATH: process.env.PATH ?? '', HOME: home },
       stderr: 'pipe',
     });
@@ -45,6 +45,17 @@ describe('cv mcp over stdio', () => {
 
     expect(client.getServerVersion()?.name).toBe('cv-adapter');
     expect(tools.map((tool) => tool.name).sort()).toEqual(['export_cv', 'get_profile', 'preview_cv']);
+  }, 30_000);
+
+  it('keeps stdout protocol-only when a .env file is loaded from the working directory', async () => {
+    await writeFile(path.join(home, '.env'), 'ACTIVE_PROVIDER=groq\nAI_API_KEY=test-key\n');
+    await connect(home);
+
+    const { tools } = await client.listTools();
+    const result = (await client.callTool({ name: 'get_profile', arguments: {} })) as ToolResult;
+
+    expect(tools).toHaveLength(3);
+    expect(result.isError).toBe(true);
   }, 30_000);
 
   it('returns the stored profile and reports a missing one as a tool error', async () => {

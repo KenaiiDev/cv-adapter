@@ -159,10 +159,18 @@ describe('CV MCP server', () => {
       expect(fileWriter.write).toHaveBeenCalledWith(expectedPath, Buffer.from('pdf'));
     });
 
-    it('keeps the file inside the output directory when the path tries to leave it', async () => {
+    it.each([
+      '../../etc/passwd',
+      '/etc/passwd',
+      '..\\..\\win',
+      'a/../../b',
+      '....//....//x',
+      'C:\\Windows\\x',
+      '.',
+    ])('keeps the file inside the output directory for path %j', async (requested) => {
       const id = previewId(await call('preview_cv', { vacancy: 'Role', lang: 'en' }));
 
-      await call('export_cv', { id, format: 'md', path: '../../etc/passwd' });
+      await call('export_cv', { id, format: 'md', path: requested });
 
       const [writtenPath] = fileWriter.write.mock.calls[0];
       expect(path.dirname(writtenPath)).toBe(OUTPUT_DIR);
