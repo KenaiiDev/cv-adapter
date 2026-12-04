@@ -15,6 +15,7 @@ TypeScript CLI that generates CVs tailored to job openings using AI. Direct PDF 
 - **Markdown and Word export** with `--format md` or `--format docx`
 - **Vacancy match score** and missing keywords in the preview, so you know what the CV cannot claim
 - **Optional AI parsing** of your PDF CV with `--ai-parse`; the regex parser stays the default
+- **MCP server** (`cv mcp`): generate and export CVs from an AI assistant, with your approval between preview and export
 - **Bilingual**: Spanish / English
 - **Reusable profile** stored in `~/.cv-adapter/profile.json`
 - **Harvard format**: clean, ATS-friendly, optimized for one page
@@ -172,6 +173,37 @@ pnpm dev -- profile --edit --yes
 
 Set `EDITOR` to an editor executable, for example `export EDITOR=vim`. Editor arguments are not parsed; use an executable that waits for its editing session to close.
 
+### Use from an MCP client
+
+`cv mcp` starts a [Model Context Protocol](https://modelcontextprotocol.io) server over stdio, so an AI assistant (Claude Desktop, Claude Code or any MCP client) can tailor CVs from your stored profile. It exposes three tools:
+
+| Tool | What it does |
+|------|--------------|
+| `preview_cv(vacancy, lang)` | Generates a CV for the vacancy and returns a preview id, the preview, the match score and the missing keywords. Writes no files. |
+| `export_cv(id, format?, path?)` | Writes the previewed CV as `pdf` (default), `md` or `docx`. Call it only after you approve the preview. |
+| `get_profile()` | Returns the stored profile as JSON (read-only). |
+
+Approval works in two steps: the assistant shows you the preview, and only exports the preview id you approve. `path` sets the file name only (it is sanitized like the interactive filename); every file is written to the directory given by `--output-dir`, or to the server's working directory when the option is omitted. Previews live in memory and are lost when the server stops.
+
+MCP clients start the server themselves, usually from a directory where your `.env` is not found, so pass the provider settings in the client configuration. Example (`claude_desktop_config.json` or a project `.mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "cv-adapter": {
+      "command": "cv",
+      "args": ["mcp", "--output-dir", "/home/you/CVs"],
+      "env": {
+        "ACTIVE_PROVIDER": "groq",
+        "AI_API_KEY": "your_key_here"
+      }
+    }
+  }
+}
+```
+
+`cv` must be installed globally (see [As a global CLI](#as-a-global-cli)) or replaced by the absolute path to `dist/main.js` run with `node`. In MCP mode stdout carries the protocol, so progress messages go to stderr.
+
 ## Quick reference
 
 | Command | Description |
@@ -189,6 +221,7 @@ Set `EDITOR` to an editor executable, for example `export EDITOR=vim`. Editor ar
 | `pnpm dev -- profile` / `--show` | Show the current profile |
 | `pnpm dev -- profile --edit` | Edit the staged profile in `$EDITOR` |
 | `pnpm dev -- interactive` (alias `i`) | Interactive mode (menu) |
+| `cv mcp [--output-dir <dir>]` | Start the MCP server over stdio |
 | `pnpm build` | Compile TypeScript to `dist/` |
 | `pnpm start -- <args>` | Run the compiled version (`node dist/main.js`) |
 | `pnpm test` | Run the test suite (Vitest) |
@@ -259,6 +292,7 @@ cv-adapter/
 │   │   ├── markdown/                     # CVMarkdownGenerator (--format md)
 │   │   ├── docx/                         # CVDocxGenerator (--format docx)
 │   │   ├── repositories/                 # JSONProfileRepository
+│   │   ├── mcp/                          # CvMcpServer (cv mcp: preview_cv, export_cv, get_profile)
 │   │   └── CVSectionLabels.ts            # Section titles shared by PDF, Markdown and Word
 │   ├── types/                            # TypeScript declarations (ambient)
 │   └── main.ts                           # Entry point (loads config, wires adapters)

@@ -9,3 +9,9 @@ export const defaultLogger: Logger = {
   error: (...args) => console.error(...args),
   warn: (...args) => console.warn(...args),
 };
+/** Logger for the MCP stdio server: stdout carries the protocol, so everything goes to stderr. */
+export const stderrLogger: Logger = {
+  log: (...args) => console.error(...args),
+  error: (...args) => console.error(...args),
+  warn: (...args) => console.error(...args),
+};

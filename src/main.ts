@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { Command } from 'commander';
+import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
 import inquirer from 'inquirer';
 import * as dotenv from 'dotenv';
 import { readFileSync } from 'node:fs';
@@ -20,7 +21,8 @@ import { ReadlineGeneratePrompts } from './infrastructure/prompts/ReadlineGenera
 import { JSONProfileRepository } from './infrastructure/repositories/JSONProfileRepository.js';
 import type { IAIProvider } from './interfaces/IAIProvider.js';
 import type { IProfileExtractor } from './interfaces/IProfileExtractor.js';
-import { defaultLogger } from './interfaces/Logger.js';
+import { createCvMcpServer } from './infrastructure/mcp/CvMcpServer.js';
+import { defaultLogger, stderrLogger } from './interfaces/Logger.js';
 import { reportCommandError } from './application/services/ReportCommandError.js';
 import { resolveVacancy } from './application/services/ResolveVacancy.js';
 
@@ -34,12 +36,13 @@ const initCommand = createInitCommand(createConfiguredAIProvider);
 const updateCommand = createUpdateCommand(createConfiguredAIProvider);
 const AI_PARSE_HELP = 'Parse the PDF with AI (sends the CV text to the AI provider)';
 
+const documentGenerators = { pdf: new PDFGenerator(), md: new CVMarkdownGenerator(), docx: new CVDocxGenerator() };
 const generateCommand = new GenerateCommand(
   new JSONProfileRepository(),
   createConfiguredAIProvider,
   new InquirerGeneratedCVReview(),
   new ReadlineGeneratePrompts(),
-  { pdf: new PDFGenerator(), md: new CVMarkdownGenerator(), docx: new CVDocxGenerator() },
+  documentGenerators,
   new NodeFileWriter(),
 );
 
@@ -101,6 +104,23 @@ program
     } else {
       await showProfileCommand.execute();
     }
+  });
+
+program
+  .command('mcp')
+  .description('Start an MCP server over stdio (tools: preview_cv, export_cv, get_profile)')
+  .option('--output-dir <dir>', 'Directory where export_cv writes files (default: current directory)')
+  .action(async (opts) => {
+    const server = createCvMcpServer({
+      repository: new JSONProfileRepository(),
+      aiProviderFactory: createConfiguredAIProvider,
+      documentGenerators,
+      fileWriter: new NodeFileWriter(),
+      outputDir: opts.outputDir ?? process.cwd(),
+      version,
+      logger: stderrLogger,
+    });
+    await server.connect(new StdioServerTransport());
   });
 
 program
